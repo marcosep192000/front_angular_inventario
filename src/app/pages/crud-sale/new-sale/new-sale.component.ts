@@ -66,6 +66,7 @@ import { InventorySaleSelection } from '../../../interfaces/inventory';
 import { SaleConfigurationComponent } from '../sale-configuration/sale-configuration.component';
 import {
   cartIdentity,
+  formatVariantAttributes,
   isAdvancedProduct,
   saleDetailPayload,
 } from '../sale-configuration/sale-configuration.utils';
@@ -735,9 +736,7 @@ export class NewSaleComponent implements OnInit, OnDestroy {
       cartQuantity: isLength ? selection.baseQuantity : undefined,
       cartUnitSymbol: isLength ? config.unit?.symbol : undefined,
       displayQuantity: selection.displayQuantity,
-      variantLabel: variant
-        ? Object.values(variant.attributes).join(' · ')
-        : '',
+      variantLabel: variant ? formatVariantAttributes(variant.attributes) : '',
       cartKey: key,
       advancedSale: true,
     });

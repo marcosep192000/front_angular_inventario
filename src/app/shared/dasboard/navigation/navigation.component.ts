@@ -1,5 +1,5 @@
 import { Component, OnInit, inject } from '@angular/core';
-import { AsyncPipe } from '@angular/common';
+import { AsyncPipe, DecimalPipe } from '@angular/common';
 import { Router, RouterOutlet, NavigationEnd } from '@angular/router';
 import { BreakpointObserver } from '@angular/cdk/layout';
 
@@ -18,6 +18,8 @@ import { TokenService } from '../../../services/token.service';
 import { AdministracionService } from '../../../services/administracion.service';
 import { UiRefreshService } from '../../../services/ui-refresh.service';
 import { LicenseBannerComponent } from '../../license-banner/license-banner.component';
+import { CloudOrderNotificationService } from '../../../services/cloud-order-notification.service';
+import { CloudOrderAlertMode } from '../../../services/cloud-order-notification.service';
 
 @Component({
     selector: 'app-navigation',
@@ -26,6 +28,7 @@ import { LicenseBannerComponent } from '../../license-banner/license-banner.comp
     styleUrl: './navigation.component.css',
     imports: [
         AsyncPipe,
+        DecimalPipe,
         RouterOutlet,
         MatToolbarModule,
         MatButtonModule,
@@ -52,6 +55,7 @@ export class NavigationComponent implements OnInit {
     isHandset = typeof window !== 'undefined' && window.matchMedia('(max-width: 991px)').matches;
     fotoUsuarioSrc: string | null = null;
     temaOscuro = false;
+    cloudAlertSettingsOpen = false;
 
     /**
      * Menú expandido o contraído.
@@ -62,7 +66,8 @@ export class NavigationComponent implements OnInit {
         private tokenService: TokenService,
         private router: Router,
         private administracionService: AdministracionService,
-        private uiRefresh: UiRefreshService
+        private uiRefresh: UiRefreshService,
+        readonly cloudOrderNotifications: CloudOrderNotificationService
     ) { }
 
     ngOnInit(): void {
@@ -141,5 +146,17 @@ export class NavigationComponent implements OnInit {
         this.tokenService.logOut();
 
     }
+
+    openCloudOrders(): void {
+        this.router.navigateByUrl('/dashboard/cloud-orders');
+    }
+
+    toggleCloudOrderSound(): void {
+        this.cloudOrderNotifications.toggleSound();
+    }
+
+    toggleCloudAlertSettings(): void { this.cloudAlertSettingsOpen = !this.cloudAlertSettingsOpen; }
+    setCloudAlertMode(event: Event): void { this.cloudOrderNotifications.setMode((event.target as HTMLSelectElement).value as CloudOrderAlertMode); }
+    setCloudAlertVolume(event: Event): void { this.cloudOrderNotifications.setVolume(Number((event.target as HTMLInputElement).value) / 100); }
 
 }

@@ -69,6 +69,42 @@ describe('AdministracionComponent empresa', () => {
     expect(component.empresaForm.controls.name.value).toBe(empresa.name);
   });
 
+  it('carga y guarda el perfil retail clothing con sus enums', () => {
+    api.obtenerEmpresa.and.returnValue(of({ ...empresa, businessType: 'RETAIL', businessSegment: 'CLOTHING' }));
+    component.cargarEmpresa();
+    expect(component.empresaForm.controls.businessType.value).toBe('RETAIL');
+    expect(component.empresaForm.controls.businessSegment.value).toBe('CLOTHING');
+    expect(component.segmentosDisponibles.map(item => item.value)).toEqual(['GENERAL', 'CLOTHING', 'FOOTWEAR', 'HARDWARE', 'KIOSK', 'AUTO_PARTS']);
+    component.esAdmin = true;
+    api.guardarEmpresa.and.returnValue(of({ ...empresa, businessType: 'RETAIL', businessSegment: 'CLOTHING' }));
+    component.guardarEmpresa();
+    expect(api.guardarEmpresa.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ businessType: 'RETAIL', businessSegment: 'CLOTHING' }));
+  });
+
+  it('muestra sólo los rubros de gastronomía y fitness y normaliza al cambiar tipo', () => {
+    component.empresaForm.controls.businessType.setValue('GASTRONOMY');
+    component.alCambiarTipoNegocio();
+    expect(component.empresaForm.controls.businessSegment.value).toBe('RESTAURANT');
+    expect(component.segmentosDisponibles.map(item => item.value)).toEqual(['RESTAURANT', 'FAST_FOOD', 'PIZZERIA', 'BAKERY', 'CAFE']);
+    component.empresaForm.controls.businessType.setValue('FITNESS');
+    component.alCambiarTipoNegocio();
+    expect(component.empresaForm.controls.businessSegment.value).toBe('GYM');
+    expect(component.segmentosDisponibles.map(item => item.value)).toEqual(['GYM']);
+    component.empresaForm.controls.businessType.setValue('RETAIL');
+    component.alCambiarTipoNegocio();
+    expect(component.empresaForm.controls.businessSegment.value).toBe('GENERAL');
+  });
+
+  it('conserva un segmento válido durante carga y usa defaults para backend antiguo', () => {
+    api.obtenerEmpresa.and.returnValue(of({ ...empresa, businessType: 'FITNESS', businessSegment: 'GYM' }));
+    component.cargarEmpresa();
+    expect(component.empresaForm.controls.businessSegment.value).toBe('GYM');
+    api.obtenerEmpresa.and.returnValue(of(empresa));
+    component.cargarEmpresa();
+    expect(component.empresaForm.controls.businessType.value).toBe('RETAIL');
+    expect(component.empresaForm.controls.businessSegment.value).toBe('GENERAL');
+  });
+
   it('mantiene el formulario vacío cuando todavía no existe empresa', () => {
     api.obtenerEmpresa.and.returnValue(throwError(() => ({ status: 400 })));
     component.cargarEmpresa();

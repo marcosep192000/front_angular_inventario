@@ -153,6 +153,10 @@
     align-items:center;
 }
 
+.cloud-order-bell{position:relative;overflow:visible}
+.cloud-order-badge{position:absolute;top:1px;right:0;min-width:17px;height:17px;padding:0 4px;border-radius:10px;background:#bf313d;color:#fff;font-size:10px;font-weight:800;line-height:17px;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.cloud-alert-settings-wrap{position:relative}.cloud-alert-settings{position:absolute;right:0;top:44px;z-index:40;display:grid;gap:10px;width:220px;padding:14px;border:1px solid var(--ip-border);border-radius:10px;background:var(--ip-surface);color:var(--ip-text);box-shadow:0 12px 28px rgba(31,17,46,.2);font-size:12px}.cloud-alert-settings strong{font-size:13px}.cloud-alert-settings label{display:grid;gap:4px;font-weight:600}.cloud-alert-settings select,.cloud-alert-settings input{width:100%;box-sizing:border-box}.cloud-alert-settings select{padding:6px;border:1px solid var(--ip-border);border-radius:6px;background:var(--ip-surface);color:var(--ip-text)}.cloud-alert-settings button{justify-self:start}
+
 /* =====================================================
    ROUTER
 ===================================================== */

@@ -1,0 +1,62 @@
+<section class="dialog">
+  <header class="dialog__header">
+    <div>
+      <h2>Administrar mesas</h2>
+      <p>Configuración del salón</p>
+    </div>
+    <button mat-icon-button type="button" aria-label="Cerrar" (click)="close()">
+      <mat-icon>close</mat-icon>
+    </button>
+  </header>
+
+  @if (showForm) {
+    <form class="table-form" [formGroup]="form" (ngSubmit)="save()">
+      <h3>{{ editing ? 'Editar mesa' : 'Nueva mesa' }}</h3>
+      <mat-form-field appearance="outline">
+        <mat-label>Nombre</mat-label>
+        <input matInput formControlName="name" maxlength="100" required>
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Orden</mat-label>
+        <input matInput type="number" min="0" formControlName="sortOrder">
+      </mat-form-field>
+      <mat-slide-toggle formControlName="active">Activa</mat-slide-toggle>
+      <div class="dialog__actions">
+        <button mat-button type="button" (click)="cancelForm()" [disabled]="saving">Cancelar</button>
+        <button mat-raised-button color="primary" type="submit" [disabled]="form.invalid || saving">
+          {{ saving ? 'Guardando…' : 'Guardar' }}
+        </button>
+      </div>
+    </form>
+  } @else if (loading) {
+    <p class="dialog__state">Cargando mesas…</p>
+  } @else {
+    <div class="dialog__toolbar">
+      <span>{{ tables.length }} mesa(s)</span>
+      <button mat-raised-button color="primary" type="button" (click)="newTable()">
+        <mat-icon>add</mat-icon>Nueva mesa
+      </button>
+    </div>
+
+    @if (!tables.length) {
+      <p class="dialog__state">No hay mesas configuradas.</p>
+    } @else {
+      <div class="table-list">
+        @for (table of tables; track table.id) {
+          <article class="table-row">
+            <div>
+              <strong>{{ table.name }}</strong>
+              <span [class.table-row__status--inactive]="!table.active" class="table-row__status">
+                {{ table.active ? 'Activa' : 'Inactiva' }}
+              </span>
+            </div>
+            <div class="table-row__right">
+              <small>Orden {{ table.sortOrder }}</small>
+              <button mat-stroked-button type="button" (click)="editTable(table)">Editar</button>
+            </div>
+          </article>
+        }
+      </div>
+    }
+  }
+</section>

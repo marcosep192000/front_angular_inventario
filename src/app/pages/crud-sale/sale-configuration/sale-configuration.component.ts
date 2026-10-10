@@ -21,11 +21,13 @@ import {
 import { ProductItemSale } from '../../../interfaces/ProductItemSale';
 import {
   estimatedTotal,
+  formatVariantAttributes,
   QuickQuantityOption,
   applyQuickQuantity,
   manualQuantityValid,
   normalizeDecimalInput,
   quickQuantityOptions,
+  resolveEffectiveSalePrice,
   unitConversionFactor,
   validVariants,
 } from './sale-configuration.utils';
@@ -116,6 +118,9 @@ export class SaleConfigurationComponent {
       ),
     ];
   }
+  formatVariantAttributes(attributes: Record<string, string>): string {
+    return formatVariantAttributes(attributes);
+  }
   values(attribute: string): string[] {
     return [
       ...new Set(
@@ -178,10 +183,10 @@ export class SaleConfigurationComponent {
     );
   }
   get unitPrice() {
-    return Number(
-      this.variant?.salePrice ??
-        this.presentation?.salePrice ??
-        this.data.product.salePrice,
+    return resolveEffectiveSalePrice(
+      this.data.product.salePrice,
+      this.presentation,
+      this.variant,
     );
   }
   get valid() {

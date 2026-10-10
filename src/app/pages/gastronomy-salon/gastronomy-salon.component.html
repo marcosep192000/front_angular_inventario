@@ -1,0 +1,58 @@
+<section class="salon">
+  <header class="salon-header">
+    <div><p class="salon-header__eyebrow">PIXELS · GASTRONOMÍA</p><h1>Salón</h1><p>Estado actual de las mesas</p></div>
+    <div class="salon-header__actions">
+      <button mat-stroked-button color="primary" type="button" (click)="openCounterOrder('PICKUP')"><mat-icon>shopping_bag</mat-icon>Retiro</button>
+      <button mat-stroked-button color="primary" type="button" (click)="openCounterOrder('DELIVERY')"><mat-icon>delivery_dining</mat-icon>Delivery</button>
+      <button mat-stroked-button color="primary" type="button" (click)="openTableAdministration()"><mat-icon>settings</mat-icon>Administrar mesas</button>
+      <button mat-stroked-button type="button" (click)="load()"><mat-icon>refresh</mat-icon>Actualizar</button>
+    </div>
+  </header>
+  <section class="salon-summary" aria-label="Resumen de mesas">
+    <div class="salon-summary__item"><mat-icon>table_restaurant</mat-icon><span>Total mesas</span><strong>{{ totalTables }}</strong></div>
+    <div class="salon-summary__item salon-summary__item--free"><mat-icon>event_seat</mat-icon><span>Libres</span><strong>{{ freeTables }}</strong></div>
+    <div class="salon-summary__item salon-summary__item--occupied"><mat-icon>receipt_long</mat-icon><span>Ocupadas</span><strong>{{ occupiedTables }}</strong></div>
+  </section>
+  @if (loading) {
+    <p class="salon-state">Cargando mesas…</p>
+  } @else if (!tables.length) {
+    <p class="salon-state">No hay mesas activas configuradas.</p>
+  } @else {
+    <div class="table-grid">
+      @for (table of tables; track table.id) {
+        <article class="table-card" [class.table-card--occupied]="table.occupied" [class.table-card--clickable]="!table.occupied" role="button" tabindex="0" (click)="selectTable(table)" (keydown.enter)="selectTable(table)">
+          <div class="table-card__heading"><mat-icon>{{ table.occupied ? 'table_restaurant' : 'event_seat' }}</mat-icon><div><span class="table-card__eyebrow">MESA</span><h2>{{ table.name }}</h2></div></div>
+          <span class="status-badge" [class.status-badge--occupied]="table.occupied">{{ table.occupied ? 'OCUPADA' : 'LIBRE' }}</span>
+          @if (table.occupied) {
+            <div class="table-card__order"><span>Comanda #{{ table.orderId ?? '—' }}</span><small>Total</small><strong>@if (table.orderTotal !== null) { {{ table.orderTotal | currency:'ARS':'symbol':'1.2-2' }} } @else { — }</strong></div>
+          } @else { <span class="table-card__open">ABRIR COMANDA</span> }
+        </article>
+      }
+    </div>
+  }
+  @if (counterOrders.length) {
+    <section class="counter-orders">
+      <header class="counter-orders__header"><div><p>OPERACIÓN ACTIVA</p><h2>Pedidos activos</h2></div><span>{{ counterOrders.length }}</span></header>
+      <div class="counter-orders__grid">
+        @for (order of counterOrders; track order.id) {
+          <button class="counter-order" [class.counter-order--web]="order.origin === 'WEB'" type="button" (click)="openOrder(order.id)">
+            <div class="counter-order__badges">
+              <span class="counter-order__origin" [class.counter-order__origin--web]="order.origin === 'WEB'">{{ order.origin === 'WEB' ? 'WEB' : 'LOCAL' }}</span>
+              <span class="counter-order__mode">{{ order.consumptionType === 'PICKUP' ? 'RETIRO' : 'DELIVERY' }}</span>
+            </div>
+            <strong>Comanda #{{ order.id }}</strong>
+            @if (order.origin === 'WEB' && order.cloudOrderNumber) { <span class="counter-order__cloud">Pedido WEB #{{ order.cloudOrderNumber }}</span> }
+            @if (order.customerName) { <span class="counter-order__customer">Cliente: {{ order.customerName }}</span> }
+            @if (order.customerPhone) { <span class="counter-order__phone">Teléfono: {{ order.customerPhone }}</span> }
+            @if (order.consumptionType === 'DELIVERY' && order.deliveryAddress) { <small>Dirección: {{ order.deliveryAddress }}</small> }
+            <em>Estado: {{ orderStatusLabel(order.status) }}</em>
+            @if (order.origin === 'WEB' && (order.cloudPaymentMethod || order.cloudPaymentStatus)) {
+              <span class="counter-order__payment">Pago: {{ paymentMethodLabel(order.cloudPaymentMethod) }}@if (order.cloudPaymentStatus) { · {{ paymentStatusLabel(order.cloudPaymentStatus) }} }</span>
+            }
+            <b>{{ order.total | currency:'ARS':'symbol':'1.2-2' }}</b>
+          </button>
+        }
+      </div>
+    </section>
+  }
+</section>

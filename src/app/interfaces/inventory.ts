@@ -66,6 +66,7 @@ export interface ProductVariantRequest {
   salePrice?: number | null;
   purchasePrice?: number | null;
   attributeValueIds: number[];
+  active?: boolean | null;
 }
 export interface ProductSaleConfiguration {
   productId: number;

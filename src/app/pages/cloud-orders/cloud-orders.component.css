@@ -144,6 +144,24 @@ aside {
 .cloud-status[data-cloud="ERROR"] {
   background: #ffd2d2;
 }
+.billing-status,
+.billing-summary {
+  display: inline-block;
+  padding: 4px 7px;
+  border-radius: 12px;
+  background: #eef2ff;
+  color: #3f2d73;
+  font-size: 12px;
+  font-weight: 700;
+}
+.billing-status[data-billing="SUCCESS"] {
+  background: #d6f5df;
+  color: #17603a;
+}
+.billing-status[data-billing="FAILED"] {
+  background: #ffd2d2;
+  color: #9b1c1c;
+}
 .client-search {
   position: relative;
 }
@@ -782,6 +800,39 @@ aside h3 {
   font-size: 1.28rem;
   font-variant-numeric: tabular-nums;
 }
+.cod-dispatch {
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, var(--ip-primary) 32%, var(--ip-border));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ip-primary) 5%, #fff);
+}
+.cod-dispatch__heading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.cod-dispatch__heading span,
+.cod-dispatch__heading em {
+  display: block;
+  color: var(--ip-muted);
+  font-size: .72rem;
+  font-style: normal;
+  font-weight: 750;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+.cod-dispatch__heading strong { color: var(--ip-primary); font-size: 1rem; }
+.cod-dispatch p { margin: 5px 0; }
+.cod-dispatch__fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.cod-dispatch__fields mat-form-field { width: 100%; }
+.cod-dispatch__cash-point { display: block; width: 100%; max-width: 320px; margin-top: 10px; }
+@media (max-width: 520px) {
+  .cod-dispatch { padding: 12px; }
+  .cod-dispatch__fields { grid-template-columns: 1fr; }
+}
 .conversion {
   margin-top: 2px;
 }
@@ -876,7 +927,8 @@ aside h3 {
   width: min(96vw, 1500px) !important;
   max-width: 1500px;
   max-height: 92vh !important;
-  overflow-x: clip;
+  overflow-x: auto;
+  overflow-y: auto;
 }
 .order-modal > .order-workspace {
   width: auto;
@@ -902,6 +954,6 @@ aside h3 {
 .order-modal .order-workspace__products .gastronomy-selection { overflow-wrap: anywhere; }
 .order-modal .order-workspace__products .order-total-bar { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 799px) {
-  .order-modal { width: 100vw !important; max-width: none; overflow-x: clip; }
+  .order-modal { width: 100vw !important; max-width: none; overflow-x: auto; }
   .order-modal > .order-workspace { grid-template-columns: 1fr; margin-inline: 16px !important; }
 }

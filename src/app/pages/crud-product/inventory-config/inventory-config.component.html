@@ -285,11 +285,26 @@
           </div>
           <article class="attribute-row" *ngFor="let a of attributes">
             <div class="attribute-name">
-              <mat-icon>sell</mat-icon><strong>{{ a.name }}</strong>
+              <mat-icon>sell</mat-icon>
+              <strong *ngIf="editingAttributeId !== a.id">{{ a.name }}</strong>
+              <input *ngIf="editingAttributeId === a.id" [(ngModel)]="editingAttributeName" (keydown.enter)="saveAttribute(a.id)" aria-label="Nombre del atributo" />
+              <div class="attribute-actions">
+                <button *ngIf="editingAttributeId !== a.id" mat-icon-button matTooltip="Editar atributo" [attr.aria-label]="'Editar atributo ' + a.name" (click)="editAttribute(a)"><mat-icon>edit</mat-icon></button>
+                <button *ngIf="editingAttributeId !== a.id" mat-icon-button color="warn" matTooltip="Eliminar atributo" [attr.aria-label]="'Eliminar atributo ' + a.name" (click)="deleteAttribute(a)"><mat-icon>delete_outline</mat-icon></button>
+                <button *ngIf="editingAttributeId === a.id" mat-icon-button color="primary" matTooltip="Guardar atributo" aria-label="Guardar atributo" (click)="saveAttribute(a.id)"><mat-icon>check</mat-icon></button>
+                <button *ngIf="editingAttributeId === a.id" mat-icon-button matTooltip="Cancelar edición" aria-label="Cancelar edición" (click)="cancelAttributeEdit()"><mat-icon>close</mat-icon></button>
+              </div>
             </div>
             <div class="chips">
-              <span *ngFor="let v of values[a.id]">{{ v.value }}</span
-              ><small *ngIf="!values[a.id]?.length">Sin valores</small>
+              <div class="attribute-value" *ngFor="let v of values[a.id]">
+                <span *ngIf="editingValueId !== v.id">{{ v.value }}</span>
+                <input *ngIf="editingValueId === v.id" [(ngModel)]="editingValueText" (keydown.enter)="saveValue(a.id, v.id)" [attr.aria-label]="'Valor de ' + a.name" />
+                <button *ngIf="editingValueId !== v.id" mat-icon-button matTooltip="Editar valor" [attr.aria-label]="'Editar valor ' + v.value" (click)="editValue(v)"><mat-icon>edit</mat-icon></button>
+                <button *ngIf="editingValueId !== v.id" mat-icon-button color="warn" matTooltip="Eliminar valor" [attr.aria-label]="'Eliminar valor ' + v.value" (click)="deleteValue(a.id, v)"><mat-icon>delete_outline</mat-icon></button>
+                <button *ngIf="editingValueId === v.id" mat-icon-button color="primary" matTooltip="Guardar valor" aria-label="Guardar valor" (click)="saveValue(a.id, v.id)"><mat-icon>check</mat-icon></button>
+                <button *ngIf="editingValueId === v.id" mat-icon-button matTooltip="Cancelar edición" aria-label="Cancelar edición" (click)="cancelValueEdit()"><mat-icon>close</mat-icon></button>
+              </div>
+              <small *ngIf="!values[a.id]?.length">Sin valores</small>
             </div>
             <div class="value-add">
               <input
@@ -306,7 +321,45 @@
             </div>
           </article>
         </div>
-        <div class="item-list variants" *ngIf="config?.variants?.length">
+        <section class="bulk-builder">
+          <div class="card-heading"><mat-icon>add_box</mat-icon><div><h3>Generar combinaciones</h3><p>Seleccioná valores, generá una previsualización y completá cada fila antes de guardar.</p></div></div>
+          <div class="bulk-values" *ngFor="let attribute of attributes">
+            <strong>{{ attribute.name }}</strong>
+            <label *ngFor="let value of values[attribute.id]"><input type="checkbox" [checked]="bulkSelected[attribute.id]?.includes(value.id)" (change)="toggleBulkValue(attribute.id, value.id, $any($event.target).checked)" /> {{ value.value }}</label>
+          </div>
+          <div class="primary-action"><button mat-stroked-button color="primary" [disabled]="saving" (click)="generateBulkVariants()"><mat-icon>add</mat-icon>Generar combinaciones</button></div>
+          <div class="bulk-preview" *ngIf="bulkVisible">
+            <p *ngIf="!bulkDrafts.length">No hay combinaciones nuevas para guardar.</p>
+            <div class="variants-table-wrap" *ngIf="bulkDrafts.length"><table class="variants-table"><thead><tr><th>Combinación</th><th>SKU</th><th>Barcode</th><th>Stock</th><th>Precio venta</th><th>Precio compra</th><th>Error</th></tr></thead><tbody><tr *ngFor="let draft of bulkDrafts" [class.bulk-error]="draft.error"><td>{{ attributesLabel(draft.attributes) }}</td><td><input [(ngModel)]="draft.sku" /></td><td><input [(ngModel)]="draft.barcode" /></td><td><input type="number" step="any" min="0" [(ngModel)]="draft.stock" /></td><td><input type="number" step=".01" min="0" [(ngModel)]="draft.salePrice" /></td><td><input type="number" step=".01" min="0" [(ngModel)]="draft.purchasePrice" /></td><td>{{ draft.error || '—' }}</td></tr></tbody></table></div>
+            <div class="primary-action" *ngIf="bulkDrafts.length"><button mat-raised-button color="primary" [disabled]="saving" (click)="saveBulkVariants()">Guardar variantes</button></div>
+          </div>
+        </section>
+        <section class="variants-table-card" *ngIf="config?.variants?.length">
+          <h3>3. Variantes del producto</h3>
+          <div class="variants-table-wrap"><table class="variants-table product-variants-table">
+            <colgroup><col class="combination-column" /><col class="sku-column" /><col class="barcode-column" /><col class="stock-column" /><col class="sale-price-column" /><col class="purchase-price-column" /><col class="status-column" /><col class="actions-column" /></colgroup>
+            <thead><tr><th>CombinaciÃ³n</th><th>SKU</th><th>Barcode</th><th>Stock</th><th>Precio venta</th><th>Precio compra</th><th>Estado</th><th>Acciones</th></tr></thead>
+            <tbody><ng-container *ngFor="let v of config?.variants">
+              <tr [class.editing]="editingVariantId === v.id">
+                <td>{{ attributesLabel(v.attributes) }}</td><td>{{ v.sku }}</td><td>{{ v.barcode || '—' }}</td><td>{{ v.stock }}</td>
+                <td>{{ v.salePrice == null ? 'Precio del producto' : (v.salePrice | currency: 'ARS') }}</td><td>{{ v.purchasePrice == null ? '—' : (v.purchasePrice | currency: 'ARS') }}</td>
+                <td><span class="variant-status" [class.inactive]="!v.active">{{ v.active ? 'Activa' : 'Inactiva' }}</span></td>
+                <td class="variant-actions"><button mat-icon-button color="primary" matTooltip="Editar" aria-label="Editar variante" (click)="editVariant(v)"><mat-icon>edit</mat-icon></button><button *ngIf="v.active" mat-icon-button color="warn" matTooltip="Desactivar" aria-label="Desactivar variante" (click)="deleteVariant(v.id)"><mat-icon>block</mat-icon></button><button *ngIf="!v.active" mat-icon-button color="primary" matTooltip="Reactivar" aria-label="Reactivar variante" (click)="reactivateVariant(v)"><mat-icon>restart_alt</mat-icon></button></td>
+              </tr>
+              <tr class="variant-edit-row" *ngIf="editingVariantId === v.id"><td colspan="8"><div class="variant-edit-form">
+                <strong>{{ attributesLabel(editingVariant.attributes) }}</strong>
+                <mat-form-field appearance="outline"><mat-label>SKU</mat-label><input matInput [(ngModel)]="editingVariant.sku" /></mat-form-field>
+                <mat-form-field appearance="outline" *ngFor="let attribute of attributes"><mat-label>{{ attribute.name }}</mat-label><mat-select [ngModel]="editingVariant.attributes[attribute.name]" (ngModelChange)="updateAttribute(attribute.name, $event)"><mat-option *ngFor="let value of values[attribute.id]" [value]="value.id">{{ value.value }}</mat-option></mat-select></mat-form-field>
+                <mat-form-field appearance="outline"><mat-label>Barcode</mat-label><input matInput [(ngModel)]="editingVariant.barcode" /></mat-form-field>
+                <mat-form-field appearance="outline"><mat-label>Stock</mat-label><input matInput type="number" step="any" min="0" [(ngModel)]="editingVariant.stock" /></mat-form-field>
+                <mat-form-field appearance="outline"><mat-label>Precio de venta</mat-label><input matInput type="number" step=".01" min="0" [(ngModel)]="editingVariant.salePrice" /><span matTextPrefix>$&nbsp;</span></mat-form-field>
+                <mat-form-field appearance="outline"><mat-label>Precio de compra</mat-label><input matInput type="number" step=".01" min="0" [(ngModel)]="editingVariant.purchasePrice" /><span matTextPrefix>$&nbsp;</span></mat-form-field>
+                <div class="variant-edit-actions"><button mat-button (click)="cancelEditVariant()">Cancelar</button><button mat-raised-button color="primary" [disabled]="saving" (click)="saveVariant()">Guardar</button></div>
+              </div></td></tr>
+            </ng-container></tbody>
+          </table></div>
+        </section>
+        <div class="item-list variants legacy-variants" *ngIf="config?.variants?.length">
           <h3>Variantes creadas</h3>
           <article *ngFor="let v of config?.variants">
             <div class="item-icon"><mat-icon>category</mat-icon></div>
@@ -343,7 +396,7 @@
           <div class="card-heading">
             <mat-icon>add_circle</mat-icon>
             <div>
-              <h3>2. Crear variante</h3>
+              <h3>4. Crear variante</h3>
               <p>Elegí un valor de cada atributo que forme esta combinación.</p>
             </div>
           </div>
@@ -377,7 +430,11 @@
                 step=".01"
                 min="0"
                 [(ngModel)]="variant.salePrice"
-              /><span matTextPrefix>$&nbsp;</span></mat-form-field
+              /></mat-form-field
+            >
+            <mat-form-field appearance="outline"
+              ><mat-label>Precio de compra opcional</mat-label
+              ><input matInput type="number" step=".01" min="0" [(ngModel)]="variant.purchasePrice" /></mat-form-field
             >
           </div>
           <div class="primary-action">

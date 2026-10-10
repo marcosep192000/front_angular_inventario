@@ -66,6 +66,12 @@ export class InventoryService {
   createAttribute(name: string) {
     return this.http.post<VariantAttribute>(`${this.url}/attributes`, { name });
   }
+  updateAttribute(id: number, name: string) {
+    return this.http.put<VariantAttribute>(`${this.url}/attributes/${id}`, { name });
+  }
+  deleteAttribute(id: number) {
+    return this.http.delete<void>(`${this.url}/attributes/${id}`);
+  }
   getAttributeValues(id: number) {
     return this.http.get<VariantAttributeValue[]>(
       `${this.url}/attributes/${id}/values`,
@@ -75,6 +81,17 @@ export class InventoryService {
     return this.http.post<VariantAttributeValue>(
       `${this.url}/attributes/${id}/values`,
       { value },
+    );
+  }
+  updateAttributeValue(attributeId: number, valueId: number, value: string) {
+    return this.http.put<VariantAttributeValue>(
+      `${this.url}/attributes/${attributeId}/values/${valueId}`,
+      { value },
+    );
+  }
+  deleteAttributeValue(attributeId: number, valueId: number) {
+    return this.http.delete<void>(
+      `${this.url}/attributes/${attributeId}/values/${valueId}`,
     );
   }
   createVariant(productId: number, body: ProductVariantRequest) {

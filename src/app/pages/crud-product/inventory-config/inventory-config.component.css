@@ -2,7 +2,7 @@
   display: block;
 }
 .inventory-config {
-  width: min(900px, 96vw);
+  width: 100%;
   max-height: 94dvh;
   display: flex;
   flex-direction: column;
@@ -117,6 +117,13 @@
   border-radius: 13px;
   background: #fff;
 }
+.bulk-builder { margin: 14px 0; padding: 16px; border: 1px solid #d9cae7; border-radius: 13px; background: #fff; }
+.bulk-values { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 12px; margin: 9px 0; }
+.bulk-values strong { min-width: 90px; color: #54336f; }
+.bulk-values label { font-size: 12px; color: #5f5268; }
+.bulk-preview { margin-top: 14px; padding-top: 12px; border-top: 1px solid #eee8f1; }
+.variants-table input { width: 100%; min-width: 80px; box-sizing: border-box; padding: 6px; border: 1px solid #d8cedf; border-radius: 5px; }
+.bulk-error td { background: #fff0f1; color: #a03847; }
 .field-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -172,6 +179,40 @@
   gap: 8px;
   margin-bottom: 14px;
 }
+.legacy-variants { display: none; }
+.variants-table-card {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 14px;
+  padding: 16px;
+  border: 1px solid #e3dbe9;
+  border-radius: 13px;
+  background: #fff;
+}
+.variants-table-card h3 { margin: 0 0 12px; color: #553473; font-size: 14px; }
+.variants-table-wrap { width: 100%; min-width: 0; overflow: visible; }
+.variants-table { width: 100%; max-width: none; table-layout: fixed; border-collapse: collapse; font-size: 12px; }
+.variants-table th { padding: 9px 8px; color: #65427f; background: #f4eff8; font-size: 10px; text-align: left; text-transform: uppercase; }
+.variants-table td { padding: 10px 8px; overflow-wrap: anywhere; border-bottom: 1px solid #eee8f1; color: #493755; vertical-align: middle; }
+.product-variants-table .combination-column { width: 22%; }
+.product-variants-table .sku-column { width: 9%; }
+.product-variants-table .barcode-column { width: 10%; }
+.product-variants-table .stock-column { width: 7%; }
+.product-variants-table .sale-price-column, .product-variants-table .purchase-price-column { width: 13%; }
+.product-variants-table .status-column { width: 9%; }
+.product-variants-table .actions-column { width: 17%; }
+.variant-status { display: inline-block; padding: 3px 7px; border-radius: 10px; color: #197047; background: #e4f5eb; font-size: 10px; font-weight: 800; }
+.variant-status.inactive { color: #77535a; background: #f4e7e9; }
+.variant-actions { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 8px; white-space: nowrap; }
+.variant-actions button { flex: 0 0 auto; white-space: nowrap; word-break: normal; }
+.variant-actions mat-icon { width: 18px; height: 18px; margin: 0; font-size: 18px; vertical-align: middle; }
+.variants-table tr.editing > td { background: #f5effa; border-bottom-color: #cbb5dc; }
+.variant-edit-row td { padding: 0; background: #fbf9fd; }
+.variant-edit-form { display: flex; align-items: center; flex-wrap: wrap; gap: 9px 12px; padding: 16px; border-left: 4px solid #7445a5; }
+.variant-edit-form > span { color: #685c71; font-size: 12px; }
+.variant-edit-form small { color: #8a7f90; }
+.variant-edit-form mat-form-field { width: 155px; }
+.variant-edit-actions { display: flex; gap: 6px; margin-left: auto; }
 .item-list > h3 {
   margin: 5px 0;
   color: #553473;
@@ -273,6 +314,10 @@
   gap: 6px;
   color: #54336f;
 }
+.attribute-name input { min-width: 0; width: 100%; padding: 6px; border: 1px solid #d8cedf; border-radius: 5px; }
+.attribute-actions { display: flex; margin-left: auto; }
+.attribute-actions button, .attribute-value button { width: 28px; height: 28px; padding: 0; }
+.attribute-actions mat-icon, .attribute-value mat-icon { width: 17px; height: 17px; font-size: 17px; }
 .attribute-name mat-icon {
   width: 17px;
   height: 17px;
@@ -283,7 +328,18 @@
   flex-wrap: wrap;
   gap: 5px;
 }
-.chips span {
+.attribute-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px 2px 8px;
+  border-radius: 12px;
+  color: #5c377c;
+  background: #eee6f5;
+  font-size: 10px;
+}
+.attribute-value input { width: 72px; min-width: 0; padding: 3px; border: 1px solid #cdb9dc; border-radius: 4px; font: inherit; }
+.chips > span {
   padding: 4px 8px;
   border-radius: 12px;
   color: #5c377c;
@@ -353,5 +409,60 @@
   }
   .inventory-config ::ng-deep .mdc-tab mat-icon {
     display: none;
+  }
+  .variants-table-card .variants-table,
+  .variants-table-card .variants-table tbody,
+  .variants-table-card .variants-table tr,
+  .variants-table-card .variants-table td {
+    display: block;
+    width: auto !important;
+  }
+  .variants-table-card .variants-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .variants-table-card .variants-table > tbody > tr:not(.variant-edit-row) {
+    margin: 0 0 12px;
+    padding: 8px 12px;
+    border: 1px solid #e3dbe9;
+    border-radius: 10px;
+    background: #fff;
+  }
+  .variants-table-card .variants-table > tbody > tr:not(.variant-edit-row) > td {
+    display: grid;
+    grid-template-columns: minmax(105px, 42%) 1fr;
+    gap: 10px;
+    padding: 7px 0;
+    border: 0;
+  }
+  .variants-table-card .variants-table > tbody > tr:not(.variant-edit-row) > td::before {
+    color: #705781;
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+  }
+  .variants-table-card .variants-table > tbody > tr > td:nth-child(1)::before { content: 'Combinación'; }
+  .variants-table-card .variants-table > tbody > tr > td:nth-child(2)::before { content: 'SKU'; }
+  .variants-table-card .variants-table > tbody > tr > td:nth-child(3)::before { content: 'Barcode'; }
+  .variants-table-card .variants-table > tbody > tr > td:nth-child(4)::before { content: 'Stock'; }
+  .variants-table-card .variants-table > tbody > tr > td:nth-child(5)::before { content: 'Precio venta'; }
+  .variants-table-card .variants-table > tbody > tr > td:nth-child(6)::before { content: 'Precio compra'; }
+  .variants-table-card .variants-table > tbody > tr > td:nth-child(7)::before { content: 'Estado'; }
+  .variants-table-card .variants-table > tbody > tr > td:nth-child(8)::before { content: 'Acciones'; }
+  .variants-table-card .variant-actions {
+    justify-content: flex-start;
+  }
+  .variants-table-card .variant-edit-row td {
+    padding: 0;
+  }
+  .variant-edit-form mat-form-field {
+    width: 100%;
+  }
+  .variant-edit-actions {
+    width: 100%;
+    margin-left: 0;
   }
 }

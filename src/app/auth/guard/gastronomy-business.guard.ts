@@ -1,0 +1,2 @@
+import { inject } from '@angular/core';import { CanActivateFn, Router } from '@angular/router';import { catchError, map, of } from 'rxjs';import { AdministracionService } from '../../services/administracion.service';
+export const gastronomyBusinessGuard:CanActivateFn=()=>{const api=inject(AdministracionService),router=inject(Router);return api.obtenerEmpresa().pipe(map(c=>c.businessType==='GASTRONOMY'||router.parseUrl('/dashboard')),catchError(()=>of(router.parseUrl('/dashboard'))));};

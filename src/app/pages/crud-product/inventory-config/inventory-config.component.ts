@@ -5,6 +5,7 @@ import { MatButtonModule } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
   MatDialogModule,
+  MatDialog,
   MatDialogRef,
 } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -15,7 +16,8 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ToastrService } from 'ngx-toastr';
-import { finalize, forkJoin } from 'rxjs';
+import { DialogGenericComponent } from '../../../shared/genericsComponents/dialog-generic/dialog-generic.component';
+import { catchError, concatMap, finalize, forkJoin, from, of, toArray } from 'rxjs';
 import {
   ProductPresentationRequest,
   ProductSaleConfiguration,
@@ -26,6 +28,9 @@ import {
 import { InventoryService } from '../../../services/inventory.service';
 import {
   baseUnitRequest,
+  bulkDraftErrors,
+  bulkVariantDrafts,
+  BulkVariantDraft,
   inventoryBaseFormState,
   InventoryBaseFormState,
 } from './inventory-config.utils';
@@ -84,6 +89,22 @@ export class InventoryConfigComponent implements OnInit {
   };
   newAttribute = '';
   newValue: Record<number, string> = {};
+  bulkSelected: Record<number, number[]> = {};
+  bulkDrafts: BulkVariantDraft[] = [];
+  bulkVisible = false;
+  editingVariantId: number | null = null;
+  editingAttributeId: number | null = null;
+  editingAttributeName = '';
+  editingValueId: number | null = null;
+  editingValueText = '';
+  editingVariant = {
+    sku: '',
+    barcode: '',
+    stock: 0,
+    salePrice: null as number | null,
+    purchasePrice: null as number | null,
+    attributes: {} as Record<string, string>,
+  };
   constructor(
     @Inject(MAT_DIALOG_DATA)
     public data: {
@@ -92,6 +113,7 @@ export class InventoryConfigComponent implements OnInit {
     },
     private api: InventoryService,
     private toast: ToastrService,
+    private dialog: MatDialog,
     public ref: MatDialogRef<InventoryConfigComponent>,
   ) {}
   ngOnInit() {
@@ -207,6 +229,77 @@ export class InventoryConfigComponent implements OnInit {
       error: (e) => this.showError(e, 'No se pudo crear el valor.'),
     });
   }
+  editAttribute(attribute: VariantAttribute) {
+    this.editingAttributeId = attribute.id;
+    this.editingAttributeName = attribute.name;
+  }
+  saveAttribute(attributeId: number) {
+    const name = this.editingAttributeName.trim();
+    if (!name) return;
+    this.api.updateAttribute(attributeId, name).subscribe({
+      next: () => {
+        this.editingAttributeId = null;
+        this.editingAttributeName = '';
+        this.reload();
+      },
+      error: (e) => this.showError(e, 'No se pudo editar el atributo.'),
+    });
+  }
+  cancelAttributeEdit() {
+    this.editingAttributeId = null;
+    this.editingAttributeName = '';
+  }
+  deleteAttribute(attribute: VariantAttribute) {
+    this.confirmDeletion(`¿Eliminar el atributo ${attribute.name}?`, () =>
+      this.api.deleteAttribute(attribute.id).subscribe({
+        next: () => {
+          this.toast.success('Atributo eliminado.');
+          this.reload();
+        },
+        error: (e) => this.showError(e, 'No se pudo eliminar el atributo.'),
+      }),
+    );
+  }
+  editValue(value: VariantAttributeValue) {
+    this.editingValueId = value.id;
+    this.editingValueText = value.value;
+  }
+  saveValue(attributeId: number, valueId: number) {
+    const value = this.editingValueText.trim();
+    if (!value) return;
+    this.api.updateAttributeValue(attributeId, valueId, value).subscribe({
+      next: () => {
+        this.editingValueId = null;
+        this.editingValueText = '';
+        this.loadValues();
+      },
+      error: (e) => this.showError(e, 'No se pudo editar el valor.'),
+    });
+  }
+  cancelValueEdit() {
+    this.editingValueId = null;
+    this.editingValueText = '';
+  }
+  deleteValue(attributeId: number, value: VariantAttributeValue) {
+    this.confirmDeletion(`¿Eliminar el valor ${value.value}?`, () =>
+      this.api.deleteAttributeValue(attributeId, value.id).subscribe({
+        next: () => {
+          this.toast.success('Valor eliminado.');
+          this.loadValues();
+        },
+        error: (e) => this.showError(e, 'No se pudo eliminar el valor.'),
+      }),
+    );
+  }
+  private confirmDeletion(message: string, confirmedAction: () => void) {
+    this.dialog.open(DialogGenericComponent, {
+      width: '430px',
+      maxWidth: '94vw',
+      data: { state: 'Eliminar', icon: 'warning', message },
+    }).afterClosed().subscribe((confirmed) => {
+      if (confirmed === true) confirmedAction();
+    });
+  }
   addVariant() {
     const ids = Object.values(this.variant.selected).filter(
       (id): id is number => !!id,
@@ -242,6 +335,50 @@ export class InventoryConfigComponent implements OnInit {
         },
       });
   }
+  toggleBulkValue(attributeId: number, valueId: number, checked: boolean) {
+    const current = this.bulkSelected[attributeId] || [];
+    this.bulkSelected[attributeId] = checked
+      ? [...new Set([...current, valueId])]
+      : current.filter((id) => id !== valueId);
+  }
+  generateBulkVariants() {
+    this.bulkDrafts = bulkVariantDrafts(
+      this.attributes, this.values, this.bulkSelected, this.config?.variants || [],
+    );
+    this.bulkVisible = true;
+    if (!this.bulkDrafts.length) this.toast.info('No hay combinaciones nuevas para generar con los valores seleccionados.');
+  }
+  saveBulkVariants() {
+    if (!this.bulkDrafts.length || this.saving) return;
+    const errors = bulkDraftErrors(this.bulkDrafts);
+    this.bulkDrafts.forEach((draft, index) => (draft.error = errors[index] || undefined));
+    if (errors.some(Boolean)) {
+      this.toast.error('Corregí las filas marcadas antes de guardar.');
+      return;
+    }
+    this.saving = true;
+    from(this.bulkDrafts).pipe(
+      concatMap((draft) => this.api.createVariant(this.data.productId, {
+        sku: draft.sku.trim(), barcode: draft.barcode.trim() || null,
+        stock: Number(draft.stock), salePrice: draft.salePrice, purchasePrice: draft.purchasePrice,
+        attributeValueIds: draft.attributeValueIds,
+      }).pipe(catchError((error) => {
+        draft.error = error?.error?.message || error?.error?.error || 'No se pudo guardar esta variante.';
+        return of(null);
+      }))),
+      toArray(), finalize(() => (this.saving = false)),
+    ).subscribe(() => {
+      const failed = this.bulkDrafts.filter((draft) => draft.error);
+      if (failed.length) {
+        this.toast.error(`${failed.length} variante(s) no se pudieron guardar. Revisá las filas marcadas.`);
+        return;
+      }
+      this.toast.success('Variantes creadas correctamente.');
+      this.bulkDrafts = [];
+      this.bulkVisible = false;
+      this.reload();
+    });
+  }
   deleteVariant(id: number) {
     this.api.deleteVariant(id).subscribe({
       next: () => {
@@ -249,6 +386,69 @@ export class InventoryConfigComponent implements OnInit {
         this.reload();
       },
       error: (e) => this.showError(e, 'No se pudo desactivar la variante.'),
+    });
+  }
+  editVariant(variant: NonNullable<ProductSaleConfiguration['variants']>[number]) {
+    this.editingVariantId = variant.id;
+    this.editingVariant = {
+      sku: variant.sku,
+      barcode: variant.barcode || '',
+      stock: Number(variant.stock),
+      salePrice: variant.salePrice ?? null,
+      purchasePrice: variant.purchasePrice ?? null,
+      attributes: { ...variant.attributes },
+    };
+  }
+  updateAttribute(attributeName: string, valueId: number) {
+    const value = this.values[this.attributes.find((attribute) => attribute.name === attributeName)?.id || 0]
+      ?.find((item) => item.id === valueId);
+    if (value) this.editingVariant.attributes[attributeName] = value.value;
+  }
+  cancelEditVariant() {
+    this.editingVariantId = null;
+  }
+  saveVariant() {
+    if (this.editingVariantId == null || this.saving) return;
+    const attributeValueIds = Object.entries(this.editingVariant.attributes).map(
+      ([attributeName, value]) => {
+        const attribute = this.attributes.find((item) => item.name === attributeName);
+        return attribute == null
+          ? undefined
+          : this.values[attribute.id]?.find((item) => item.value === value)?.id;
+      },
+    );
+    if (!attributeValueIds.length || attributeValueIds.some((id) => id == null)) {
+      this.toast.error('No se pudieron identificar los atributos de la variante. Recargá e intentá nuevamente.');
+      return;
+    }
+    this.saving = true;
+    this.api.updateVariant(this.editingVariantId, {
+      sku: this.editingVariant.sku,
+      barcode: this.editingVariant.barcode || null,
+      stock: Number(this.editingVariant.stock),
+      salePrice: this.editingVariant.salePrice,
+      purchasePrice: this.editingVariant.purchasePrice,
+      attributeValueIds: attributeValueIds as number[],
+    }).pipe(finalize(() => (this.saving = false))).subscribe({
+      next: () => {
+        this.toast.success('Variante actualizada.');
+        this.editingVariantId = null;
+        this.reload();
+      },
+      error: (e) => this.showError(e, 'No se pudo actualizar la variante.'),
+    });
+  }
+  reactivateVariant(variant: NonNullable<ProductSaleConfiguration['variants']>[number]) {
+    const attributeValueIds = this.attributeValueIds(variant.attributes);
+    if (!attributeValueIds) return;
+    this.saving = true;
+    this.api.updateVariant(variant.id, {
+      sku: variant.sku, barcode: variant.barcode || null, stock: Number(variant.stock),
+      salePrice: variant.salePrice, purchasePrice: variant.purchasePrice,
+      attributeValueIds, active: true,
+    }).pipe(finalize(() => (this.saving = false))).subscribe({
+      next: () => { this.toast.success('Variante reactivada.'); this.reload(); },
+      error: (e) => this.showError(e, 'No se pudo reactivar la variante.'),
     });
   }
   equivalence(p: any) {
@@ -264,5 +464,16 @@ export class InventoryConfigComponent implements OnInit {
   }
   private showError(e: any, fallback: string) {
     this.toast.error(e?.error?.message || e?.error?.error || fallback);
+  }
+  private attributeValueIds(attributes: Record<string, string>): number[] | null {
+    const ids = Object.entries(attributes).map(([attributeName, value]) => {
+      const attribute = this.attributes.find((item) => item.name === attributeName);
+      return attribute == null ? undefined : this.values[attribute.id]?.find((item) => item.value === value)?.id;
+    });
+    if (!ids.length || ids.some((id) => id == null)) {
+      this.toast.error('No se pudieron identificar los atributos de la variante. Recargá e intentá nuevamente.');
+      return null;
+    }
+    return ids as number[];
   }
 }

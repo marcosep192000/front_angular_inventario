@@ -8,6 +8,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSelectModule } from '@angular/material/select';
+import { MatDialog } from '@angular/material/dialog';
 import { ToastrService } from 'ngx-toastr';
 import {
   Subject,
@@ -19,6 +20,7 @@ import {
 import {
   ClientOption,
   CloudOrderDetail,
+  CloudOrderItem,
   CloudOrderStatus,
   CloudOrderSummary,
   CloudVariant,
@@ -26,6 +28,31 @@ import {
 import { CloudOrderService } from '../../services/cloud-order.service';
 import { CajaService } from '../../services/caja.service';
 import { PuntoCaja } from '../../interfaces/punto-caja';
+import { AdministracionService } from '../../services/administracion.service';
+import { GastronomyOrderDialogComponent } from '../gastronomy-salon/gastronomy-order-dialog.component';
+import { CloudOrderNotificationService } from '../../services/cloud-order-notification.service';
+import { GastronomyService } from '../../services/gastronomy.service';
+import { EmpleadoService } from '../../services/empleado.service';
+import { Empleado } from '../../interfaces/empleado';
+import { DeliveryCashSettlementView, GastronomyCheckoutDocument, GastronomyOrderResponse } from '../../interfaces/gastronomy';
+import { TokenService } from '../../services/token.service';
+import { ClientService } from '../../services/client.service';
+export function formatVariantAttributes(attributes?: string): string {
+  if (!attributes) return '';
+  try {
+    return Object.entries(JSON.parse(attributes) as Record<string, string>)
+      .map(([name, value]) => `${name}: ${value}`)
+      .join(' · ');
+  } catch { return ''; }
+}
+export function variantRequiresReview(item: Pick<CloudOrderItem, 'externalVariantId' | 'resolvedVariantId'>) {
+  return !!item.externalVariantId && !item.resolvedVariantId;
+}
+export function billingLabel(conversionStatus?: string, ticketId?: number): string {
+  if (conversionStatus === 'SUCCESS' && ticketId) return `Facturado · Ticket #${ticketId}`;
+  if (conversionStatus === 'FAILED') return 'Facturación rechazada';
+  return 'Pendiente de facturación';
+}
 @Component({
   selector: 'app-cloud-orders',
   standalone: true,
@@ -73,16 +100,47 @@ export class CloudOrdersComponent implements OnInit {
   puntoCajaId?: number;
   medioPago = 'EFECTIVO';
   tipoDocumento = 'FACTURA_B';
+  codTipoDocumento: GastronomyCheckoutDocument = 'FACTURA_B';
+  codCouriers: Empleado[] = [];
+  codCourierId?: number;
+  codSettlement?: DeliveryCashSettlementView;
+  codSettlementKnown = false;
+  codSettlementLoading = false;
+  codSettlementError = false;
+  codOrder?: GastronomyOrderResponse;
+  codOrderLoading = false;
+  codOrderError = false;
+  codDispatching = false;
+  historicalFulfillmentCompleting = false;
+  codCollecting = false;
+  codRemitting = false;
+  codDefaultClient?: ClientOption;
+  codDefaultClientLoading = false;
+  codDefaultClientError = false;
+  businessType = '';
   private clientSearch$ = new Subject<string>();
+  private detailRequestVersion = 0;
   constructor(
     private api: CloudOrderService,
     private cajaService: CajaService,
     private toast: ToastrService,
     private sanitizer: DomSanitizer,
+    private admin: AdministracionService,
+    private dialog: MatDialog,
+    private notifications: CloudOrderNotificationService,
+    private gastronomy: GastronomyService,
+    private empleados: EmpleadoService,
+    private tokenService: TokenService,
+    private clientService: ClientService,
   ) {}
   @HostListener('document:keydown.escape')
   closeModal() {
-    if (!this.processing) { this.selected = undefined; this.mapUrl = undefined; }
+    if (!this.processing && !this.codDispatching && !this.codCollecting && !this.codRemitting) {
+      this.detailRequestVersion++;
+      this.selected = undefined;
+      this.mapUrl = undefined;
+      this.resetCodState();
+    }
   }
   private setMapUrl(order: CloudOrderDetail) {
     if (order.fulfillmentType !== 'DELIVERY' || order.latitude === null || order.longitude === null || !Number.isFinite(order.latitude) || !Number.isFinite(order.longitude)) { this.mapUrl = undefined; return; }
@@ -106,6 +164,13 @@ export class CloudOrdersComponent implements OnInit {
   }
   ngOnInit() {
     this.load();
+    this.admin.obtenerEmpresa().subscribe({
+      next: (e) => {
+        this.businessType = e.businessType || '';
+        if (this.selected && this.isCodDelivery(this.selected)) this.initializeCod(this.selected, this.detailRequestVersion);
+      },
+      error: () => this.businessType = '',
+    });
     this.cargarPuntosCaja();
     this.clientSearch$
       .pipe(
@@ -178,17 +243,25 @@ export class CloudOrdersComponent implements OnInit {
       });
   }
   open(id: number) {
+    const requestVersion = ++this.detailRequestVersion;
+    const sameOrder = this.selected?.id === id;
     this.api.detail(id).subscribe({
       next: (o) => {
+        if (this.detailRequestVersion !== requestVersion) return;
         this.selected = o;
         this.setMapUrl(o);
-        this.clientId = o.localClientId;
+        if (o.localClientId) this.clientId = o.localClientId;
+        else if (!sameOrder) this.clientId = undefined;
+        this.resetCodState(sameOrder);
+        if (this.isCodDelivery(o)) this.initializeCod(o, requestVersion);
         this.variantOptions = {};
         o.items
           .filter((i) => i.variantSelectionRequired)
           .forEach((i) => this.loadVariants(i.id));
       },
-      error: (e) => this.fail(e),
+      error: (e) => {
+        if (this.detailRequestVersion === requestVersion) this.fail(e);
+      },
     });
   }
   filter() {
@@ -202,6 +275,14 @@ export class CloudOrdersComponent implements OnInit {
   }
   searchClients(q: string) {
     this.clientSearch$.next(q);
+  }
+  selectClient(client: ClientOption) {
+    this.clientId = client.id;
+    this.codDefaultClient = undefined;
+    this.codDefaultClientError = false;
+    this.clientQuery = client.name;
+    this.clients = [];
+    this.link();
   }
   loadVariants(itemId: number) {
     if (!this.selected) return;
@@ -227,16 +308,40 @@ export class CloudOrdersComponent implements OnInit {
       (i) => i.variantSelectionRequired && !i.resolvedVariantId,
     );
   }
+  variantAttributes(item: CloudOrderItem): string {
+    return formatVariantAttributes(item.variantAttributes);
+  }
+  variantRequiresReview(item: CloudOrderItem) {
+    return variantRequiresReview(item);
+  }
   requiresClient() {
     return this.selected?.paymentMethod === 'CURRENT_ACCOUNT';
   }
   canConvert() {
     return (
-      this.selected?.status === 'ACCEPTED' &&
+      this.businessType !== 'GASTRONOMY' && this.selected?.status === 'ACCEPTED' &&
       !this.hasUnresolvedVariants() &&
       this.cajaAbierta &&
       (!this.requiresClient() || !!this.clientId)
     );
+  }
+  isGastronomy(): boolean { return this.businessType === 'GASTRONOMY'; }
+  openGastronomyOrder(): void {
+    if (!this.selected?.gastronomyOrderId || this.processing) return;
+    const cloudOrderId = this.selected.id;
+    const gastronomyOrderId = this.selected.gastronomyOrderId;
+    this.detailRequestVersion++;
+    this.selected = undefined;
+    this.mapUrl = undefined;
+    this.resetCodState();
+    this.dialog.open(GastronomyOrderDialogComponent, {
+      width: '920px',
+      maxWidth: '96vw',
+      maxHeight: '92vh',
+      autoFocus: false,
+      panelClass: 'gastronomy-order-dialog',
+      data: { orderId: gastronomyOrderId },
+    }).afterClosed().subscribe(() => this.open(cloudOrderId));
   }
   retryResult() {
     if (!this.selected || this.processing) return;
@@ -258,6 +363,9 @@ export class CloudOrdersComponent implements OnInit {
         } as Record<string, string>
       )[s] || s
     );
+  }
+  billingLabel(conversionStatus?: string, ticketId?: number) {
+    return billingLabel(conversionStatus, ticketId);
   }
   accept() {
     if (!this.selected || this.processing || this.hasUnresolvedVariants())
@@ -327,6 +435,295 @@ export class CloudOrdersComponent implements OnInit {
       ['PENDING_REVIEW', 'REVIEW_REQUIRED'].includes(this.selected.status)
     );
   }
+  isCodDelivery(order: CloudOrderDetail | undefined = this.selected): boolean {
+    return !!order && this.isGastronomy() && order.fulfillmentType === 'DELIVERY' && order.paymentMethod === 'PAY_AT_STORE';
+  }
+  hasConventionalCodTicket(order: CloudOrderDetail | undefined = this.selected): boolean {
+    return this.isCodDelivery(order)
+      && this.codSettlementKnown
+      && !!this.codOrder
+      && this.isCodOrderReady(this.codOrder)
+      && !this.codOrderLoading
+      && !this.codOrderError
+      && !this.codSettlement
+      && !!order?.ticketId;
+  }
+  canCompleteHistoricalCodDelivery(order: CloudOrderDetail | undefined = this.selected): boolean {
+    return this.hasConventionalCodTicket(order)
+      && !!order
+      && ['READY', 'OUT_FOR_DELIVERY'].includes(order.logisticsStatus || order.status)
+      && !this.historicalFulfillmentCompleting
+      && this.tokenService.hasPermission('VENTAS_CREAR');
+  }
+  canDispatchCod(order: CloudOrderDetail | undefined = this.selected): boolean {
+    return this.isCodDelivery(order)
+      && this.codSettlementKnown
+      && !this.codSettlement
+      && !!this.codOrder
+      && this.isCodOrderReady(this.codOrder)
+      && !this.codOrderLoading
+      && !this.codOrderError
+      && !order?.ticketId
+      && !this.codSettlementLoading
+      && !this.codSettlementError
+      && !this.codDispatching
+      && !!this.codCourierId
+      && !!this.clientId
+      && !!this.codTipoDocumento
+      && this.tokenService.hasPermission('VENTAS_CREAR');
+  }
+  canConfirmCodCollection(order: CloudOrderDetail | undefined = this.selected): boolean {
+    return this.isCodDelivery(order)
+      && (order!.logisticsStatus || order!.status) === 'OUT_FOR_DELIVERY'
+      && this.codSettlementKnown
+      && !this.codSettlementLoading
+      && !this.codSettlementError
+      && this.codSettlement?.status === 'ASSIGNED'
+      && Number.isFinite(this.codSettlement.expectedAmount)
+      && this.codSettlement.expectedAmount > 0
+      && !this.codCollecting
+      && this.tokenService.hasPermission('VENTAS_CREAR');
+  }
+  canRemitCodCash(order: CloudOrderDetail | undefined = this.selected): boolean {
+    return this.isCodDelivery(order)
+      && this.codSettlementKnown
+      && !this.codSettlementLoading
+      && !this.codSettlementError
+      && this.codSettlement?.status === 'CASH_COLLECTED_PENDING_REMITTANCE'
+      && this.codSettlement.collectedAmount !== null
+      && Number.isFinite(this.codSettlement.collectedAmount)
+      && this.codSettlement.collectedAmount > 0
+      && !!this.puntoCajaId
+      && this.cajaAbierta
+      && !this.codRemitting
+      && this.tokenService.hasPermission('VENTAS_CREAR');
+  }
+  hasCodDispatchPermission(): boolean {
+    return this.tokenService.hasPermission('VENTAS_CREAR');
+  }
+  codStatusLabel(status: string): string {
+    return ({
+      ASSIGNED: 'En camino · pendiente de cobro',
+      CASH_COLLECTED_PENDING_REMITTANCE: 'Cobrado por cadete · pendiente de rendiciÃ³n',
+      REMITTED: 'Rendido en caja',
+    } as Record<string, string>)[status] || status;
+  }
+  dispatchCod() {
+    const order = this.selected;
+    if (!order || !this.canDispatchCod(order)) return;
+    const requestVersion = this.detailRequestVersion;
+    const cloudOrderId = order.id;
+    this.codDispatching = true;
+    this.gastronomy.dispatchDeliveryCash(cloudOrderId, {
+      courierEmployeeId: this.codCourierId!,
+      tipoDocumento: this.codTipoDocumento,
+      clientId: this.clientId!,
+    }).subscribe({
+      next: () => {
+        this.codDispatching = false;
+        if (!this.isCurrentSelection(cloudOrderId, requestVersion)) return;
+        this.toast.success('Pedido despachado con cadete.');
+        this.notifications.refreshNow();
+        this.load();
+        this.open(cloudOrderId);
+      },
+      error: (e) => {
+        this.codDispatching = false;
+        if (!this.isCurrentSelection(cloudOrderId, requestVersion)) return;
+        this.toast.error(e?.error?.message || 'No se pudo despachar el pedido con cadete.');
+        this.open(cloudOrderId);
+      },
+    });
+  }
+  completeHistoricalCodDelivery() {
+    const order = this.selected;
+    if (!order || !this.canCompleteHistoricalCodDelivery(order) || !order.gastronomyOrderId) return;
+    if (!confirm(`¿Confirmar la entrega del pedido ya facturado${order.ticketId ? ` · Ticket #${order.ticketId}` : ''}?`)) return;
+    const requestVersion = this.detailRequestVersion;
+    this.historicalFulfillmentCompleting = true;
+    this.gastronomy.completeHistoricalInvoicedFulfillment(order.gastronomyOrderId).subscribe({
+      next: () => {
+        this.historicalFulfillmentCompleting = false;
+        if (!this.isCurrentSelection(order.id, requestVersion)) return;
+        this.toast.success('Entrega logística confirmada.');
+        this.notifications.refreshNow();
+        this.load();
+        this.open(order.id);
+      },
+      error: (error) => {
+        this.historicalFulfillmentCompleting = false;
+        if (!this.isCurrentSelection(order.id, requestVersion)) return;
+        this.toast.error(error?.error?.message || 'No se pudo confirmar la entrega del pedido ya facturado.');
+        this.open(order.id);
+      },
+    });
+  }
+  confirmCodCollection() {
+    const order = this.selected;
+    const settlement = this.codSettlement;
+    if (!order || !settlement || !this.canConfirmCodCollection(order)) return;
+    const courier = settlement.courierName || 'el cadete asignado';
+    const amount = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(settlement.expectedAmount);
+    if (!confirm(`¿Confirmar que ${courier} cobró ${amount}?`)) return;
+
+    const requestVersion = this.detailRequestVersion;
+    const cloudOrderId = order.id;
+    this.codCollecting = true;
+    this.gastronomy.collectDeliveryCash(settlement.id, { amount: settlement.expectedAmount }).subscribe({
+      next: () => {
+        this.codCollecting = false;
+        if (!this.isCurrentSelection(cloudOrderId, requestVersion)) return;
+        this.toast.success('Cobro del cadete confirmado.');
+        this.notifications.refreshNow();
+        this.load();
+        this.open(cloudOrderId);
+      },
+      error: (e) => {
+        this.codCollecting = false;
+        if (!this.isCurrentSelection(cloudOrderId, requestVersion)) return;
+        this.toast.error(e?.error?.message || 'No se pudo confirmar el cobro del cadete.');
+        this.open(cloudOrderId);
+      },
+    });
+  }
+  remitCodCash() {
+    const order = this.selected;
+    const settlement = this.codSettlement;
+    const punto = this.puntosCaja.find((item) => item.id === this.puntoCajaId);
+    if (!order || !settlement || !punto || !this.canRemitCodCash(order)) return;
+    const courier = settlement.courierName || 'el cadete asignado';
+    const amount = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(settlement.collectedAmount!);
+    if (!confirm(`¿Confirmás que recibiste ${amount} del cadete ${courier} en la Caja ${punto.nombre}?`)) return;
+
+    const requestVersion = this.detailRequestVersion;
+    const cloudOrderId = order.id;
+    this.codRemitting = true;
+    this.gastronomy.remitDeliveryCash(settlement.id, { puntoCajaId: punto.id }).subscribe({
+      next: () => {
+        this.codRemitting = false;
+        if (!this.isCurrentSelection(cloudOrderId, requestVersion)) return;
+        this.toast.success('Rendición registrada en Caja.');
+        this.notifications.refreshNow();
+        this.cambiarPuntoCaja();
+        this.load();
+        this.open(cloudOrderId);
+      },
+      error: (e) => {
+        this.codRemitting = false;
+        if (!this.isCurrentSelection(cloudOrderId, requestVersion)) return;
+        this.toast.error(e?.error?.message || 'No se pudo registrar la rendición en Caja.');
+        this.cambiarPuntoCaja();
+        this.open(cloudOrderId);
+      },
+    });
+  }
+  private loadCodCouriers(order: CloudOrderDetail, requestVersion: number) {
+    this.empleados.getAll().subscribe({
+      next: (employees) => {
+        if (!this.isCurrentSelection(order.id, requestVersion)) return;
+        this.codCouriers = employees.filter((employee) => this.isActiveCourier(employee));
+        if (!this.codCouriers.some((courier) => courier.id === this.codCourierId)) {
+          this.codCourierId = this.codCouriers.length === 1 ? this.codCouriers[0].id : undefined;
+        }
+      },
+      error: () => {
+        if (this.isCurrentSelection(order.id, requestVersion)) this.toast.error('No se pudieron cargar los cadetes activos.');
+      },
+    });
+  }
+  private isActiveCourier(employee: Empleado): boolean {
+    return employee.activo === true && (employee.puesto || '').trim().toLocaleLowerCase('es-AR').includes('cadete');
+  }
+  private resolveCodDefaultClient(order: CloudOrderDetail, requestVersion: number) {
+    if (order.localClientId || this.clientId || this.codDefaultClient || this.codDefaultClientLoading) return;
+    this.codDefaultClientLoading = true;
+    this.clientService.getClientByCuit('0').subscribe({
+      next: (client) => {
+        if (!this.isCurrentSelection(order.id, requestVersion)) return;
+        this.codDefaultClientLoading = false;
+        if (!client?.id || client.cuit?.trim() !== '0') {
+          this.codDefaultClientError = true;
+          this.toast.error('No se encontró el cliente Consumidor Final configurado.');
+          return;
+        }
+        this.codDefaultClient = {
+          id: client.id,
+          name: [client.name, client.lastName].filter(Boolean).join(' ') || 'Consumidor Final',
+          document: client.cuit,
+          currentAccountEnabled: false,
+        };
+        this.clientId = client.id;
+      },
+      error: () => {
+        if (!this.isCurrentSelection(order.id, requestVersion)) return;
+        this.codDefaultClientLoading = false;
+        this.codDefaultClientError = true;
+        this.toast.error('No se pudo obtener el cliente Consumidor Final.');
+      },
+    });
+  }
+  private initializeCod(order: CloudOrderDetail, requestVersion: number) {
+    this.loadCodCouriers(order, requestVersion);
+    this.resolveCodDefaultClient(order, requestVersion);
+    if (!this.codOrder && !this.codOrderLoading) this.loadCodOrder(order, requestVersion);
+    if (!this.codSettlementKnown && !this.codSettlementLoading) this.loadCodSettlement(order, requestVersion);
+  }
+  isCodOrderReady(order: GastronomyOrderResponse | undefined = this.codOrder): boolean {
+    const active = order?.items.filter(item => !item.cancelled) ?? [];
+    return order?.status === 'READY' && active.length > 0 && active.every(item => item.kitchenSentAt !== null && item.preparationStatus === 'READY');
+  }
+  private loadCodOrder(order: CloudOrderDetail, requestVersion: number): void {
+    if (!order.gastronomyOrderId) { this.codOrderError = true; return; }
+    this.codOrderLoading = true;
+    this.gastronomy.getOrder(order.gastronomyOrderId).subscribe({
+      next: gastronomyOrder => { if (!this.isCurrentSelection(order.id, requestVersion)) return; this.codOrder = gastronomyOrder; this.codOrderLoading = false; },
+      error: () => { if (!this.isCurrentSelection(order.id, requestVersion)) return; this.codOrderLoading = false; this.codOrderError = true; this.toast.error('No se pudo verificar la preparación de la comanda.'); },
+    });
+  }
+  private loadCodSettlement(order: CloudOrderDetail, requestVersion: number) {
+    this.codSettlementLoading = true;
+    this.gastronomy.getDeliveryCashSettlementByCloudOrder(order.id).subscribe({
+      next: (settlement) => {
+        if (!this.isCurrentSelection(order.id, requestVersion)) return;
+        this.codSettlement = settlement;
+        this.codSettlementKnown = true;
+        this.codSettlementLoading = false;
+      },
+      error: (error) => {
+        if (!this.isCurrentSelection(order.id, requestVersion)) return;
+        this.codSettlementLoading = false;
+        this.codSettlementKnown = true;
+        if (error?.status === 404) {
+          this.codSettlement = undefined;
+          return;
+        }
+        this.codSettlementError = true;
+        this.toast.error('No se pudo verificar el estado del despacho contra entrega.');
+      },
+    });
+  }
+  private resetCodState(preserveSelections = false) {
+    if (!preserveSelections) {
+      this.codCourierId = undefined;
+      this.codDefaultClient = undefined;
+    }
+    this.codSettlement = undefined;
+    this.codOrder = undefined;
+    this.codOrderLoading = false;
+    this.codOrderError = false;
+    this.codSettlementKnown = false;
+    this.codSettlementLoading = false;
+    this.codSettlementError = false;
+    this.codDispatching = false;
+    this.historicalFulfillmentCompleting = false;
+    this.codCollecting = false;
+    this.codRemitting = false;
+    this.codDefaultClientLoading = false;
+    this.codDefaultClientError = false;
+  }
+  private isCurrentSelection(id: number, requestVersion: number): boolean {
+    return this.detailRequestVersion === requestVersion && this.selected?.id === id;
+  }
   logistics(status: 'PREPARING' | 'READY' | 'DELIVERED', message: string) {
     if (!this.selected) return;
     this.processing = true;
@@ -359,6 +756,7 @@ export class CloudOrdersComponent implements OnInit {
   private done(m: string) {
     this.processing = false;
     this.toast.success(m);
+    this.notifications.refreshNow();
     const id = this.selected?.id;
     this.load();
     if (id) this.open(id);

@@ -1,0 +1,15 @@
+<section class="counter-order-dialog">
+  <h2 mat-dialog-title>{{ title }}</h2>
+  <div mat-dialog-content class="counter-order-dialog__content">
+    <mat-form-field appearance="outline"><mat-label>Nombre{{ isDelivery ? ' *' : '' }}</mat-label><input matInput [(ngModel)]="customerName" [disabled]="creating">@if (invalid('customerName')) { <mat-error>El nombre es obligatorio.</mat-error> }</mat-form-field>
+    <mat-form-field appearance="outline"><mat-label>Teléfono{{ isDelivery ? ' *' : '' }}</mat-label><input matInput [(ngModel)]="customerPhone" [disabled]="creating">@if (invalid('customerPhone')) { <mat-error>El teléfono es obligatorio.</mat-error> }</mat-form-field>
+    @if (isDelivery) {
+      <mat-form-field appearance="outline"><mat-label>Dirección *</mat-label><input matInput [(ngModel)]="deliveryAddress" [disabled]="creating">@if (invalid('deliveryAddress')) { <mat-error>La dirección es obligatoria.</mat-error> }</mat-form-field>
+      <mat-form-field appearance="outline"><mat-label>Ciudad</mat-label><input matInput [(ngModel)]="deliveryCity" [disabled]="creating"></mat-form-field>
+      <mat-form-field appearance="outline"><mat-label>Referencia</mat-label><input matInput [(ngModel)]="deliveryReference" [disabled]="creating"></mat-form-field>
+      <mat-form-field appearance="outline"><mat-label>Costo de envío</mat-label><input matInput type="number" min="0" step="0.01" [(ngModel)]="deliveryFee" [disabled]="creating">@if (invalid('deliveryFee')) { <mat-error>El costo no puede ser negativo.</mat-error> }</mat-form-field>
+    }
+    <mat-form-field appearance="outline"><mat-label>Observación</mat-label><textarea matInput rows="2" [(ngModel)]="observation" [disabled]="creating"></textarea></mat-form-field>
+  </div>
+  <div mat-dialog-actions align="end"><button mat-button type="button" (click)="cancel()" [disabled]="creating">Cancelar</button><button mat-raised-button color="primary" type="button" (click)="create()" [disabled]="creating">{{ creating ? 'Creando…' : 'Crear pedido' }}</button></div>
+</section>

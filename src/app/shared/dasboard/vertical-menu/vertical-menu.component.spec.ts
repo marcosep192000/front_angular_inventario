@@ -1,0 +1,76 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { RouterTestingModule } from '@angular/router/testing';
+import { of, Subject, throwError } from 'rxjs';
+
+import { AdministracionService } from '../../../services/administracion.service';
+import { TokenService } from '../../../services/token.service';
+import { UiRefreshService } from '../../../services/ui-refresh.service';
+import { VerticalMenuComponent } from './vertical-menu.component';
+
+describe('VerticalMenuComponent business profile visibility', () => {
+  let fixture: ComponentFixture<VerticalMenuComponent>;
+  let company: jasmine.SpyObj<AdministracionService>;
+  let token: jasmine.SpyObj<TokenService>;
+
+  beforeEach(async () => {
+    company = jasmine.createSpyObj<AdministracionService>('AdministracionService', ['obtenerEmpresa', 'obtenerLogo']);
+    token = jasmine.createSpyObj<TokenService>('TokenService', ['getUserName', 'getAuthorities', 'hasPermission', 'logOut']);
+    token.getUserName.and.returnValue('Usuario');
+    token.getAuthorities.and.returnValue([]);
+    token.hasPermission.and.returnValue(true);
+    company.obtenerEmpresa.and.returnValue(of({ businessType: 'GASTRONOMY' } as any));
+    company.obtenerLogo.and.returnValue(throwError(() => new Error('sin logo')));
+    await TestBed.configureTestingModule({
+      imports: [VerticalMenuComponent, RouterTestingModule],
+      providers: [
+        { provide: AdministracionService, useValue: company },
+        { provide: TokenService, useValue: token },
+        { provide: UiRefreshService, useValue: { logoActualizado$: new Subject<void>() } },
+      ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(VerticalMenuComponent);
+  });
+
+  const salonVisible = () => fixture.nativeElement.textContent.includes('Salón');
+  const kitchenVisible = () => fixture.nativeElement.textContent.includes('Cocina');
+
+  it('muestra Salón para GASTRONOMY con VENTAS_VER', () => {
+    fixture.detectChanges();
+
+    expect(salonVisible()).toBeTrue();
+    expect(kitchenVisible()).toBeTrue();
+  });
+
+  it('oculta Salón para RETAIL', () => {
+    company.obtenerEmpresa.and.returnValue(of({ businessType: 'RETAIL' } as any));
+    fixture.detectChanges();
+
+    expect(salonVisible()).toBeFalse();
+    expect(kitchenVisible()).toBeFalse();
+  });
+
+  it('oculta Salón para FITNESS', () => {
+    company.obtenerEmpresa.and.returnValue(of({ businessType: 'FITNESS' } as any));
+    fixture.detectChanges();
+
+    expect(salonVisible()).toBeFalse();
+    expect(kitchenVisible()).toBeFalse();
+  });
+
+  it('oculta Salón para GASTRONOMY sin VENTAS_VER', () => {
+    token.hasPermission.and.returnValue(false);
+    fixture.detectChanges();
+
+    expect(salonVisible()).toBeFalse();
+    expect(kitchenVisible()).toBeFalse();
+  });
+
+  it('mantiene Salón oculto si obtenerEmpresa falla', () => {
+    company.obtenerEmpresa.and.returnValue(throwError(() => new Error('offline')));
+    fixture.detectChanges();
+
+    expect(salonVisible()).toBeFalse();
+    expect(kitchenVisible()).toBeFalse();
+    expect(fixture.componentInstance.businessType).toBeNull();
+  });
+});

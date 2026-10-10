@@ -339,12 +339,7 @@
               <div class="product-name">
                 {{ product.name }}
               </div>
-              <small class="product-detail" *ngIf="product.variantLabel">{{
-                product.variantLabel
-              }}</small>
-              <small class="product-detail" *ngIf="product.advancedSale">{{
-                product.displayQuantity
-              }}</small>
+              <small class="product-detail" *ngIf="product.variantLabel || product.advancedSale"><ng-container *ngIf="product.variantLabel">{{ product.variantLabel }}</ng-container><ng-container *ngIf="product.variantLabel && product.advancedSale"> · </ng-container><ng-container *ngIf="product.advancedSale">{{ product.displayQuantity }}</ng-container></small>
             </td>
 
             <!-- PRECIO -->

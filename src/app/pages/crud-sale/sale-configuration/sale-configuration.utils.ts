@@ -5,6 +5,18 @@ import {
   ProductSaleConfiguration,
   ProductVariant,
 } from '../../../interfaces/inventory';
+export function formatVariantAttributes(attributes: Record<string, string>): string {
+  return Object.entries(attributes)
+    .map(([key, value]) => {
+      const label = key.trim();
+      const visualKey = label
+        ? `${label.charAt(0).toLocaleUpperCase('es-AR')}${label.slice(1).toLocaleLowerCase('es-AR')}`
+        : label;
+      const visualValue = value.trim();
+      return `${visualKey}: ${/^[a-zA-Z]{1,3}$/.test(visualValue) ? visualValue.toUpperCase() : visualValue}`;
+    })
+    .join(' · ');
+}
 export function isAdvancedProduct(c: ProductSaleConfiguration): boolean {
   return (
     !!c.unit &&
@@ -83,10 +95,16 @@ export function estimatedTotal(
   presentation?: ProductPresentation | null,
   variant?: ProductVariant | null,
 ): number {
-  return (
-    quantity *
-    Number(variant?.salePrice ?? presentation?.salePrice ?? fallbackPrice)
-  );
+  return quantity * resolveEffectiveSalePrice(fallbackPrice, presentation, variant);
+}
+
+/** Must mirror ProductQuantityService's local sale-price precedence. */
+export function resolveEffectiveSalePrice(
+  productSalePrice: number,
+  presentation?: ProductPresentation | null,
+  variant?: ProductVariant | null,
+): number {
+  return Number(presentation?.salePrice ?? variant?.salePrice ?? productSalePrice);
 }
 export function cartIdentity(
   productId: number,

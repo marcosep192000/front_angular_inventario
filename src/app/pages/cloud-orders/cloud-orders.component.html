@@ -47,6 +47,7 @@
               <th>Cliente</th>
               <th>Total</th>
               <th>Estado pedido</th>
+              <th>Facturación</th>
               <th>Estado Cloud</th>
             </tr>
           </thead>
@@ -68,6 +69,10 @@
                 <span class="statusstatus" [attr.data-status]="o.status">{{
                   label(o.status)
                 }}</span>
+              </td>
+              <td>
+                <span class="billing-summary" *ngIf="o.ticketId; else noTicket">Ticket #{{ o.ticketId }}</span>
+                <ng-template #noTicket>—</ng-template>
               </td>
               <td>
                 <span
@@ -95,13 +100,19 @@
         </header>
         <div class="status-line">
           <span class="badge-group"
-            ><small>Estado pedido</small
+            ><small>Estado operativo</small
             ><span class="status" [attr.data-status]="o.status">{{
               label(o.status)
             }}</span></span
           >
           <span class="badge-group"
-            ><small>Estado Cloud</small
+            ><small>Facturación</small
+            ><span class="billing-status" [attr.data-billing]="o.conversionStatus">{{
+              billingLabel(o.conversionStatus, o.ticketId)
+            }}</span></span
+          >
+          <span class="badge-group"
+            ><small>Sincronización Cloud</small
             ><span
               class="cloud-status"
               [attr.data-cloud]="o.cloudResultStatus"
@@ -116,6 +127,7 @@
         <div class="order-workspace">
         <div class="order-workspace__sidebar">
         <section class="detail-section">
+          <p *ngIf="isGastronomy()"><strong>Pedido online</strong><br>Comanda #{{ o.gastronomyOrderId || 'sin vínculo' }}<br>{{ o.fulfillmentType === 'DELIVERY' ? 'DELIVERY' : 'RETIRO' }}</p>
           <h3>Cliente</h3>
           <p>
             {{ o.customerName }}<br />{{ o.customerPhone }}<br />{{
@@ -124,8 +136,11 @@
           </p>
           <div class="client-search">
             <mat-form-field appearance="outline"><mat-label>Buscar/vincular cliente</mat-label><input matInput [(ngModel)]="clientQuery" (ngModelChange)="searchClients($event)" placeholder="Nombre, CUIT o teléfono" /></mat-form-field>
-            <div class="suggestions" *ngIf="clients.length"><button type="button" *ngFor="let c of clients" (click)="clientId = c.id; link()"><b>{{ c.name }}</b><span>{{ c.document || "Sin documento" }}<ng-container *ngIf="c.currentAccountEnabled"> · Cta. Cte.</ng-container></span></button></div>
+            <div class="suggestions" *ngIf="clients.length"><button type="button" *ngFor="let c of clients" (click)="selectClient(c)"><b>{{ c.name }}</b><span>{{ c.document || "Sin documento" }}<ng-container *ngIf="c.currentAccountEnabled"> · Cta. Cte.</ng-container></span></button></div>
             <small *ngIf="o.localClientId">Cliente vinculado: #{{ o.localClientId }}</small>
+            <small *ngIf="isCodDelivery(o) && !o.localClientId && codDefaultClientLoading">Buscando Consumidor Final…</small>
+            <small *ngIf="isCodDelivery(o) && !o.localClientId && codDefaultClient">Cliente seleccionado: {{ codDefaultClient.name }}</small>
+            <small class="warning" *ngIf="isCodDelivery(o) && !o.localClientId && codDefaultClientError">Consumidor Final no disponible para despacho.</small>
           </div>
         </section>
         <section class="detail-section">
@@ -181,6 +196,8 @@
             ><span
               >{{ i.quantity }} × {{ i.orderUnitPrice | currency: "ARS" }}</span
             ><span>Stock actual: {{ i.currentStock ?? "—" }}</span>
+            <small *ngIf="variantAttributes(i)">{{ variantAttributes(i) }}</small>
+            <strong class="warning" *ngIf="variantRequiresReview(i)">Variante requiere revisión</strong>
             <div
               class="gastronomy-selections"
               *ngIf="i.gastronomySelections?.length"
@@ -268,7 +285,84 @@
           <span>Total del pedido</span>
           <strong>{{ o.total | currency: "ARS" }}</strong>
         </section>
-        <div *ngIf="o.status === 'ACCEPTED'" class="conversion">
+        <section class="cod-dispatch" *ngIf="isCodDelivery(o)">
+          <div class="cod-dispatch__heading">
+            <div>
+              <span>Contra entrega</span>
+              <strong>Despacho con cadete</strong>
+            </div>
+            <em *ngIf="codSettlementLoading">Verificando estado…</em>
+          </div>
+          <ng-container *ngIf="codSettlement; else codDispatchForm">
+            <p><b>{{ codStatusLabel(codSettlement.status) }}</b></p>
+            <p *ngIf="codSettlement.courierName">Cadete: {{ codSettlement.courierName }}</p>
+            <p>Importe esperado: <b>{{ codSettlement.expectedAmount | currency: "ARS" }}</b></p>
+            <p *ngIf="codSettlement.status === 'CASH_COLLECTED_PENDING_REMITTANCE' && codSettlement.collectedAmount !== null">Importe cobrado: <b>{{ codSettlement.collectedAmount | currency: "ARS" }}</b></p>
+            <p *ngIf="codSettlement.collectedAt">Cobrado: {{ codSettlement.collectedAt | date: "dd/MM/yyyy HH:mm" }}</p>
+            <button
+              mat-raised-button
+              color="primary"
+              *ngIf="canConfirmCodCollection(o)"
+              (click)="confirmCodCollection()"
+              [disabled]="codCollecting"
+            >
+              {{ codCollecting ? 'Confirmando cobro…' : 'Confirmar cobro del cadete' }}
+            </button>
+            <ng-container *ngIf="codSettlement.status === 'CASH_COLLECTED_PENDING_REMITTANCE'">
+              <mat-form-field appearance="outline" class="cod-dispatch__cash-point">
+                <mat-label>Punto de Caja</mat-label>
+                <mat-select [(ngModel)]="puntoCajaId" (ngModelChange)="cambiarPuntoCaja()" [disabled]="codRemitting">
+                  <mat-option *ngFor="let punto of puntosCaja" [value]="punto.id">{{ punto.nombre }}</mat-option>
+                </mat-select>
+              </mat-form-field>
+              <p class="warning" *ngIf="!cajaAbierta">Seleccioná un punto con Caja abierta para registrar la rendición.</p>
+              <p class="warning" *ngIf="!hasCodDispatchPermission()">No tenés permiso para registrar la rendición.</p>
+              <button mat-raised-button color="primary" (click)="remitCodCash()" [disabled]="!canRemitCodCash(o)">
+                {{ codRemitting ? 'Registrando rendición…' : 'Registrar rendición en Caja' }}
+              </button>
+            </ng-container>
+            <ng-container *ngIf="codSettlement.status === 'REMITTED'">
+              <p *ngIf="codSettlement.collectedAmount !== null">Importe rendido: <b>{{ codSettlement.collectedAmount | currency: "ARS" }}</b></p>
+              <p *ngIf="codSettlement.remittedAt">Rendido: {{ codSettlement.remittedAt | date: "dd/MM/yyyy HH:mm" }}</p>
+            </ng-container>
+          </ng-container>
+          <ng-template #codDispatchForm>
+            <p class="warning" *ngIf="codSettlementError">No se pudo verificar el estado COD. Reintentá actualizar el pedido antes de despacharlo.</p>
+            <p class="warning" *ngIf="codOrderError">No se pudo verificar la preparación de la comanda.</p>
+            <p *ngIf="!codOrderLoading && !codOrderError && codOrder && !isCodOrderReady()">El pedido está en preparación. Cuando Cocina lo marque listo, podrás despacharlo con cadete.</p>
+            <p class="warning" *ngIf="hasConventionalCodTicket(o)">
+              Este pedido ya fue facturado<span *ngIf="o.ticketId"> · Ticket #{{ o.ticketId }}</span>. No puede despacharse nuevamente contra entrega porque generaría una segunda facturación.
+            </p>
+            <button mat-raised-button color="primary" *ngIf="canCompleteHistoricalCodDelivery(o)" (click)="completeHistoricalCodDelivery()" [disabled]="historicalFulfillmentCompleting">
+              {{ historicalFulfillmentCompleting ? 'Confirmando entrega…' : 'Confirmar entrega de pedido ya facturado' }}
+            </button>
+            <ng-container *ngIf="codSettlementKnown && codOrder && isCodOrderReady() && !codOrderError && !codSettlementError && !hasConventionalCodTicket(o)">
+              <div class="cod-dispatch__fields">
+                <mat-form-field appearance="outline">
+                  <mat-label>Cadete</mat-label>
+                  <mat-select [(ngModel)]="codCourierId" [disabled]="codDispatching">
+                    <mat-option *ngFor="let courier of codCouriers" [value]="courier.id">{{ courier.nombre }} {{ courier.apellido }}</mat-option>
+                  </mat-select>
+                </mat-form-field>
+                <mat-form-field appearance="outline">
+                  <mat-label>Comprobante</mat-label>
+                  <mat-select [(ngModel)]="codTipoDocumento" [disabled]="codDispatching">
+                    <mat-option value="FACTURA_A">Factura A</mat-option>
+                    <mat-option value="FACTURA_B">Factura B</mat-option>
+                  <mat-option value="FACTURA_C">Factura C</mat-option>
+                </mat-select>
+              </mat-form-field>
+            </div>
+              <p class="warning" *ngIf="!codCouriers.length">No hay cadetes activos disponibles.</p>
+              <p class="warning" *ngIf="!clientId">Seleccioná y vinculá un cliente antes de despachar.</p>
+              <p class="warning" *ngIf="!hasCodDispatchPermission()">No tenés permiso para despachar pedidos.</p>
+              <button mat-raised-button color="primary" (click)="dispatchCod()" [disabled]="!canDispatchCod(o)">
+                {{ codDispatching ? 'Despachando…' : 'Despachar con cadete' }}
+              </button>
+            </ng-container>
+          </ng-template>
+        </section>
+        <div *ngIf="o.status === 'ACCEPTED' && !isGastronomy()" class="conversion">
           <mat-form-field appearance="outline"
             ><mat-label>Comprobante</mat-label
             ><mat-select [(ngModel)]="tipoDocumento"
@@ -337,12 +431,14 @@
           ><button
             mat-raised-button
             color="primary"
-            *ngIf="o.status === 'ACCEPTED'"
+            *ngIf="o.status === 'ACCEPTED' && !isGastronomy()"
             (click)="convert()"
             [disabled]="processing || !canConvert()"
           >
             Convertir en venta
           </button>
+          <button mat-raised-button color="primary" *ngIf="isGastronomy() && o.status === 'ACCEPTED' && o.gastronomyOrderId" (click)="openGastronomyOrder()" [disabled]="processing">Abrir comanda</button>
+          <span class="warning" *ngIf="isGastronomy() && o.status === 'ACCEPTED' && !o.gastronomyOrderId">Pedido aceptado sin comanda vinculada.</span>
           <button
             mat-raised-button
             color="primary"
@@ -372,7 +468,8 @@
             color="primary"
             *ngIf="
               o.fulfillmentType === 'DELIVERY' &&
-              (o.logisticsStatus || o.status) === 'READY'
+              (o.logisticsStatus || o.status) === 'READY' &&
+              !isCodDelivery(o)
             "
             (click)="$any(logistics)('OUT_FOR_DELIVERY', 'Pedido en camino')"
             [disabled]="processing"
@@ -384,7 +481,8 @@
             color="primary"
             *ngIf="
               o.fulfillmentType === 'DELIVERY' &&
-              (o.logisticsStatus || o.status) === 'OUT_FOR_DELIVERY'
+              (o.logisticsStatus || o.status) === 'OUT_FOR_DELIVERY' &&
+              !isCodDelivery(o)
             "
             (click)="logistics('DELIVERED', 'Pedido entregado')"
             [disabled]="processing"

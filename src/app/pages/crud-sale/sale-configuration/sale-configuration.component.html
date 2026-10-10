@@ -71,7 +71,7 @@
       </div>
     </div>
     <div class="variant" *ngIf="variant">
-      <span>{{ variant.attributes | keyvalue | json }}</span
+      <span>{{ formatVariantAttributes(variant.attributes) }}</span
       ><small>SKU {{ variant.sku }} · Stock {{ variant.stock }}</small>
     </div>
     <div class="preview">

@@ -23,8 +23,13 @@ import { LicenseComponent } from './pages/license/license.component';
 import { LicenseInfoComponent } from './pages/license/license-info.component';
 import { licenseGuard } from './auth/guard/license.guard';
 import { ArcaConfigurationComponent } from './pages/administracion/arca-configuration.component';
+import { GastronomySalonComponent } from './pages/gastronomy-salon/gastronomy-salon.component';
+import { GastronomyKitchenComponent } from './pages/gastronomy-kitchen/gastronomy-kitchen.component';
+import { GastronomyWaiterComponent } from './pages/gastronomy-waiter/gastronomy-waiter.component';
+import { gastronomyBusinessGuard } from './auth/guard/gastronomy-business.guard';
 
 export const routes: Routes = [
+  { path: 'mozo', component: GastronomyWaiterComponent, canActivate: [authGuard, licenseGuard, permissionGuard, gastronomyBusinessGuard], data: { permission: 'VENTAS_VER', allowAdmin: true } },
   { path: 'login', component: LoginComponent },
   { path: 'registro', component: RegistroComponent },
   { path: 'activacion', component: LicenseComponent },
@@ -40,6 +45,8 @@ export const routes: Routes = [
       { path: 'product-list', component: ListProductComponent, canActivate: [permissionGuard], data: { permission: 'PRODUCTOS_VER' } },
       { path: 'client-list', component: ListClientComponent, canActivate: [permissionGuard], data: { permission: 'CLIENTES_VER' } },
       { path: 'new-sale', component: NewSaleComponent, canActivate: [permissionGuard], data: { permission: 'VENTAS_CREAR' } },
+      { path: 'gastronomy/salon', component: GastronomySalonComponent, canActivate: [permissionGuard], data: { permission: 'VENTAS_VER' } },
+      { path: 'gastronomy/kitchen', component: GastronomyKitchenComponent, canActivate: [permissionGuard], data: { permission: 'VENTAS_VER' } },
       { path: 'cloud-orders', loadComponent: () => import('./pages/cloud-orders/cloud-orders.component').then(m => m.CloudOrdersComponent), canActivate: [permissionGuard], data: { permission: 'VENTAS_VER' } },
       { path: 'cloud-store', loadComponent: () => import('./pages/cloud-store/cloud-store.component').then(m => m.CloudStoreComponent), canActivate: [permissionGuard], data: { permission: 'EMPRESA_CONFIGURAR', allowAdmin: true } },
       { path: 'supplier-list', component: ListSupplierComponent, canActivate: [permissionGuard], data: { permission: 'PROVEEDORES_VER' } },

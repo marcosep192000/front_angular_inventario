@@ -53,6 +53,14 @@
           </div>
         </section>
         <section class="form-section">
+          <h3><mat-icon>storefront</mat-icon> Perfil del negocio</h3>
+          <p>Define el tipo de negocio para adaptar las funciones de Pixels.</p>
+          <div class="form-grid">
+            <mat-form-field><mat-label>Tipo de negocio</mat-label><mat-select formControlName="businessType" (selectionChange)="alCambiarTipoNegocio()"><mat-option *ngFor="let type of businessTypes" [value]="type.value">{{ type.label }}</mat-option></mat-select></mat-form-field>
+            <mat-form-field><mat-label>Rubro</mat-label><mat-select formControlName="businessSegment"><mat-option *ngFor="let segment of segmentosDisponibles" [value]="segment.value">{{ segment.label }}</mat-option></mat-select></mat-form-field>
+          </div>
+        </section>
+        <section class="form-section">
           <h3><mat-icon>location_on</mat-icon> Domicilio</h3>
           <div class="form-grid">
             <mat-form-field

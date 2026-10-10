@@ -1,7 +1,8 @@
-import { Component, HostListener } from '@angular/core';
+import { Component, HostListener, OnInit } from '@angular/core';
 import { RouterModule, RouterOutlet } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { MatNativeDateModule } from '@angular/material/core';
+import { CloudOrderNotificationService } from './services/cloud-order-notification.service';
 
 @Component({
   selector: 'app-root',
@@ -14,8 +15,14 @@ import { MatNativeDateModule } from '@angular/material/core';
     MatNativeDateModule,
   ],
 })
-export class AppComponent {
+export class AppComponent implements OnInit {
   title = 'Inventario Pixels';
+
+  constructor(private readonly cloudOrderNotifications: CloudOrderNotificationService) {}
+
+  ngOnInit(): void {
+    this.cloudOrderNotifications.initialize();
+  }
 
   @HostListener('document:focusout', ['$event'])
   completarCentavos(event: FocusEvent): void {

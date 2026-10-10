@@ -636,8 +636,8 @@ export class FormProductComponent implements OnInit, OnDestroy {
     if (!this.data.updateProduct) return;
     this.dialog
       .open(InventoryConfigComponent, {
-        width: '900px',
-        maxWidth: '97vw',
+        width: '90vw',
+        maxWidth: '1200px',
         autoFocus: false,
         disableClose: true,
         data: {

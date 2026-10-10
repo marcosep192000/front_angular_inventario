@@ -10,8 +10,17 @@ import {
   saleDetailPayload,
   unitConversionFactor,
   validVariants,
+  resolveEffectiveSalePrice,
 } from './sale-configuration.utils';
 describe('configuración genérica de venta', () => {
+  it('resuelve precio efectivo sólo desde el producto', () =>
+    expect(resolveEffectiveSalePrice(15000, null, null)).toBe(15000));
+  it('resuelve precio efectivo desde la variante', () =>
+    expect(resolveEffectiveSalePrice(15000, null, { salePrice: 10000 } as any)).toBe(10000));
+  it('resuelve precio efectivo desde la presentación', () =>
+    expect(resolveEffectiveSalePrice(15000, { salePrice: 12000 } as any, null)).toBe(12000));
+  it('prioriza la presentación sobre variante y producto', () =>
+    expect(resolveEffectiveSalePrice(15000, { salePrice: 12000 } as any, { salePrice: 10000 } as any)).toBe(12000));
   const kg: any = { id: 4, conversionFactor: 1000, salePrice: 8000 };
   it('calcula 500 g como media presentación base', () =>
     expect(baseQuantity(0.5, kg)).toBe(500));

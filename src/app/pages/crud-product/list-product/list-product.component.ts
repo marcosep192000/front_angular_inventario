@@ -185,8 +185,8 @@ export class ListProductComponent implements OnInit {
     if (!product.id) return;
     this.dialog
       .open(InventoryConfigComponent, {
-        width: '900px',
-        maxWidth: '97vw',
+        width: '90vw',
+        maxWidth: '1200px',
         autoFocus: false,
         disableClose: true,
         data: {
@@ -300,7 +300,9 @@ export class ListProductComponent implements OnInit {
     const cantidad = new Intl.NumberFormat('es-AR', {
       maximumFractionDigits: 6,
     }).format(Number(producto.availableStock));
-    return `${cantidad} ${producto.baseUnit?.symbol || 'un.'}${producto.variantStockManaged ? ' en variantes' : ''}`;
+    return producto.variantStockManaged
+      ? `Stock total en variantes: ${cantidad} ${producto.baseUnit?.symbol || 'un.'}`
+      : `${cantidad} ${producto.baseUnit?.symbol || 'un.'}`;
   }
 
   filterValue: string = '';

@@ -18,6 +18,15 @@ describe('carrito de NewSaleComponent', () => {
     c.agregarProductoConfigurado(product(),config({availableStock:102,variantStockManaged:true,variants:[{id:7,stock:2,active:true,attributes:{Color:'Negra'}}]}),selection({variantId:7,quantity:3,baseQuantity:3,available:102}));
     expect(c.products.length).toBe(0);
   });
+  it('conserva en el carrito el precio efectivo confirmado por la presentación', () => {
+    c.agregarProductoConfigurado(product({salePrice:15000}),config({variantStockManaged:true,
+      presentations:[{id:4,active:true,saleEnabled:true,conversionFactor:1,salePrice:12000}],
+      variants:[{id:7,stock:2,active:true,salePrice:10000,attributes:{Color:'Negra'}}]}),
+      selection({variantId:7,presentationId:4,unitPrice:12000,quantity:1,baseQuantity:1}));
+    expect(c.products[0].salePrice).toBe(12000);
+    expect(c.lineSubtotal(c.products[0])).toBe(12000);
+    expect(c.products[0].variantId).toBe(7);
+  });
   it('presentaci?n no compara cajas con unidades', () => {
     c.agregarProductoConfigurado(product(),config({availableStock:10}),selection({quantity:3,baseQuantity:12,conversionFactor:4,presentationId:2}));
     expect(c.products.length).toBe(0);

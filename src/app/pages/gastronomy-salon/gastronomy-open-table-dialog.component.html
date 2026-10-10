@@ -1,0 +1,17 @@
+<section class="open-table-dialog">
+  <h2 mat-dialog-title>Abrir mesa</h2>
+  <mat-dialog-content>
+    <strong>{{ data.table.name }}</strong>
+    <p>¿Deseás abrir una nueva comanda para esta mesa?</p>
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" (click)="cancel()" [disabled]="opening">Cancelar</button>
+    <button mat-raised-button color="primary" type="button" (click)="confirm()" [disabled]="opening">
+      @if (opening) {
+        <mat-spinner diameter="18"></mat-spinner>
+      } @else {
+        Abrir mesa
+      }
+    </button>
+  </mat-dialog-actions>
+</section>

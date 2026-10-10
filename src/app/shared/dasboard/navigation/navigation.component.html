@@ -70,6 +70,48 @@
                     <button
                         mat-icon-button
                         type="button"
+                        class="cloud-order-bell"
+                        aria-label="Abrir pedidos online"
+                        matTooltip="Pedidos online"
+                        (click)="openCloudOrders()">
+                        <mat-icon>notifications</mat-icon>
+                        @if (cloudOrderNotifications.pendingCount$ | async; as pending) {
+                            @if (pending > 0) { <span class="cloud-order-badge">{{ pending > 99 ? '99+' : pending }}</span> }
+                        }
+                    </button>
+
+                    <button
+                        mat-icon-button
+                        type="button"
+                        [attr.aria-label]="(cloudOrderNotifications.soundEnabled$ | async) ? 'Silenciar alertas de pedidos online' : 'Activar sonido de pedidos online'"
+                        [matTooltip]="(cloudOrderNotifications.soundEnabled$ | async) ? 'Silenciar pedidos online' : 'Activar sonido de pedidos online'"
+                        (click)="toggleCloudOrderSound()">
+                        <mat-icon>{{ (cloudOrderNotifications.soundEnabled$ | async) ? 'volume_up' : 'volume_off' }}</mat-icon>
+                    </button>
+
+                    <div class="cloud-alert-settings-wrap">
+                        <button mat-icon-button type="button" aria-label="Configurar alertas de pedidos online" matTooltip="Configurar alertas" (click)="toggleCloudAlertSettings()"><mat-icon>tune</mat-icon></button>
+                        @if (cloudAlertSettingsOpen) {
+                            <section class="cloud-alert-settings" aria-label="Configuración de alertas online">
+                                <strong>Alertas de pedidos</strong>
+                                <label>Modo
+                                    <select [value]="cloudOrderNotifications.mode$ | async" (change)="setCloudAlertMode($event)">
+                                        <option value="BELL_AND_VOICE">Campanita + voz</option>
+                                        <option value="VOICE">Sólo voz</option>
+                                        <option value="BELL">Sólo campanita</option>
+                                    </select>
+                                </label>
+                                <label>Volumen {{ ((cloudOrderNotifications.volume$ | async) || 0.9) * 100 | number:'1.0-0' }}%
+                                    <input type="range" min="20" max="100" step="10" [value]="((cloudOrderNotifications.volume$ | async) || 0.9) * 100" (input)="setCloudAlertVolume($event)">
+                                </label>
+                                <button mat-stroked-button type="button" (click)="cloudOrderNotifications.testAlert()" [disabled]="!(cloudOrderNotifications.soundEnabled$ | async)">Probar aviso</button>
+                            </section>
+                        }
+                    </div>
+
+                    <button
+                        mat-icon-button
+                        type="button"
                         [attr.aria-label]="temaOscuro ? 'Activar tema claro' : 'Activar tema oscuro'"
                         [matTooltip]="temaOscuro ? 'Tema claro' : 'Tema oscuro'"
                         (click)="alternarTema()">

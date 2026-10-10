@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, Input, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatIconModule } from '@angular/material/icon';
 
 import { IconComponent } from "../icon/icon.component";
 import { TokenService } from '../../../services/token.service';
@@ -15,6 +16,7 @@ import { UiRefreshService } from '../../../services/ui-refresh.service';
         CommonModule,
         RouterLink,
         MatProgressSpinnerModule,
+        MatIconModule,
         IconComponent
     ],
     templateUrl: './vertical-menu.component.html',
@@ -30,6 +32,7 @@ export class VerticalMenuComponent implements OnInit {
 
     activeMenu: string | null = null;
     logoSrc: string | null = null;
+    businessType: string | null = null;
 
     constructor(
         private tokenService: TokenService,
@@ -45,6 +48,7 @@ export class VerticalMenuComponent implements OnInit {
         console.log('Usuario:', this.username);
         console.log('Roles:', this.roles);
         this.cargarLogo();
+        this.cargarPerfilEmpresa();
         this.uiRefresh.logoActualizado$.subscribe(() => this.cargarLogo());
 
     }
@@ -85,12 +89,23 @@ export class VerticalMenuComponent implements OnInit {
         });
     }
 
+    private cargarPerfilEmpresa(): void {
+        this.administracionService.obtenerEmpresa().subscribe({
+            next: empresa => this.businessType = empresa.businessType ?? null,
+            error: () => this.businessType = null
+        });
+    }
+
     get esAdmin(): boolean {
         return this.roles?.some((rol: string) => rol === 'ADMIN' || rol === 'ROLE_ADMIN');
     }
 
     puede(permission: string): boolean {
         return this.tokenService.hasPermission(permission);
+    }
+
+    get esGastronomia(): boolean {
+        return this.businessType === 'GASTRONOMY';
     }
 
 }

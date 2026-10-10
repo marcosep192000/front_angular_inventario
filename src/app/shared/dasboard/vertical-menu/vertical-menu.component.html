@@ -162,6 +162,20 @@
     </div>
   </div>
 
+  <div class="menu-item" routerLink="gastronomy/salon" *ngIf="esGastronomia && puede('VENTAS_VER')">
+    <div class="menu-title">
+      <mat-icon>table_restaurant</mat-icon>
+      @if(!collapsed){<span>Salón</span>}
+    </div>
+  </div>
+
+  <div class="menu-item" routerLink="gastronomy/kitchen" *ngIf="esGastronomia && puede('VENTAS_VER')">
+    <div class="menu-title">
+      <mat-icon>restaurant</mat-icon>
+      @if(!collapsed){<span>Cocina</span>}
+    </div>
+  </div>
+
   <!-- PRODUCTOS -->
 
   <div class="menu-item" *ngIf="puede('PRODUCTOS_VER')">

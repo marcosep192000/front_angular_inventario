@@ -1,5 +1,9 @@
 export type CondicionIvaEmpresa =
   'RESPONSABLE_INSCRIPTO' | 'MONOTRIBUTISTA' | 'EXENTO' | 'CONSUMIDOR_FINAL';
+export type BusinessType = 'RETAIL' | 'GASTRONOMY' | 'FITNESS';
+export type BusinessSegment =
+  | 'GENERAL' | 'CLOTHING' | 'FOOTWEAR' | 'HARDWARE' | 'KIOSK' | 'AUTO_PARTS'
+  | 'RESTAURANT' | 'FAST_FOOD' | 'PIZZERIA' | 'BAKERY' | 'CAFE' | 'GYM';
 export type RolUsuario = 'ADMIN' | 'VENDEDOR' | 'COMPRADOR';
 export interface UsuarioEmpresa {
   id: number;
@@ -39,6 +43,8 @@ export interface Empresa {
   puntoVenta?: number;
   sitioWeb?: string;
   condicionIva?: CondicionIvaEmpresa;
+  businessType?: BusinessType;
+  businessSegment?: BusinessSegment;
   logoUrl?: string | null;
   usuarios: UsuarioEmpresa[];
 }

@@ -26,6 +26,8 @@ import { finalize } from 'rxjs';
 import { Router } from '@angular/router';
 import {
   CondicionIvaEmpresa,
+  BusinessSegment,
+  BusinessType,
   EmpresaRequest,
 } from '../../interfaces/administracion';
 
@@ -54,6 +56,23 @@ function fechaNoFutura(control: AbstractControl): ValidationErrors | null {
   styleUrl: './administracion.component.css',
 })
 export class AdministracionComponent implements OnInit {
+  readonly businessTypes: { value: BusinessType; label: string }[] = [
+    { value: 'RETAIL', label: 'Comercio' },
+    { value: 'GASTRONOMY', label: 'Gastronomía' },
+    { value: 'FITNESS', label: 'Fitness' },
+  ];
+  readonly businessSegments: Record<BusinessType, { value: BusinessSegment; label: string }[]> = {
+    RETAIL: [
+      { value: 'GENERAL', label: 'General' }, { value: 'CLOTHING', label: 'Indumentaria' },
+      { value: 'FOOTWEAR', label: 'Calzado' }, { value: 'HARDWARE', label: 'Ferretería / Corralón' },
+      { value: 'KIOSK', label: 'Kiosco / Minimercado' }, { value: 'AUTO_PARTS', label: 'Repuestos' },
+    ],
+    GASTRONOMY: [
+      { value: 'RESTAURANT', label: 'Restaurante' }, { value: 'FAST_FOOD', label: 'Comidas rápidas' },
+      { value: 'PIZZERIA', label: 'Pizzería' }, { value: 'BAKERY', label: 'Panadería' }, { value: 'CAFE', label: 'Cafetería' },
+    ],
+    FITNESS: [{ value: 'GYM', label: 'Gimnasio' }],
+  };
   readonly hoy = new Date().toISOString().slice(0, 10);
   readonly condicionesIva: { value: CondicionIvaEmpresa; label: string }[] = [
     { value: 'RESPONSABLE_INSCRIPTO', label: 'Responsable inscripto' },
@@ -121,6 +140,8 @@ export class AdministracionComponent implements OnInit {
       'RESPONSABLE_INSCRIPTO' as CondicionIvaEmpresa,
       Validators.required,
     ],
+    businessType: ['RETAIL' as BusinessType, Validators.required],
+    businessSegment: ['GENERAL' as BusinessSegment, Validators.required],
   });
   usuarioForm = this.fb.group({
     nombre: ['', Validators.required],
@@ -140,6 +161,9 @@ export class AdministracionComponent implements OnInit {
     public readonly license: LicenseService,
     private readonly router: Router,
   ) {}
+  get segmentosDisponibles(): { value: BusinessSegment; label: string }[] {
+    return this.businessSegments[this.empresaForm.controls.businessType.value || 'RETAIL'];
+  }
   ngOnInit(): void {
     this.esAdmin = this.token
       .getAuthorities()
@@ -157,7 +181,12 @@ export class AdministracionComponent implements OnInit {
       .subscribe({
         next: (empresa) => {
           this.empresaExiste = true;
-          this.empresaForm.patchValue(empresa);
+          this.empresaForm.patchValue({
+            ...empresa,
+            businessType: empresa.businessType || 'RETAIL',
+            businessSegment: empresa.businessSegment || 'GENERAL',
+          }, { emitEvent: false });
+          this.normalizarSegmento();
         },
         error: (error) => {
           this.empresaExiste = false;
@@ -268,6 +297,8 @@ export class AdministracionComponent implements OnInit {
       puntoVenta: Number(value.puntoVenta),
       sitioWeb: value.sitioWeb || undefined,
       condicionIva: value.condicionIva || undefined,
+      businessType: value.businessType || 'RETAIL',
+      businessSegment: value.businessSegment || 'GENERAL',
     };
     this.api
       .guardarEmpresa(request)
@@ -283,6 +314,16 @@ export class AdministracionComponent implements OnInit {
             error?.error?.error || 'No se pudo guardar la empresa.',
           ),
       });
+  }
+  alCambiarTipoNegocio(): void {
+    this.normalizarSegmento();
+  }
+  private normalizarSegmento(): void {
+    const type = this.empresaForm.controls.businessType.value || 'RETAIL';
+    const segment = this.empresaForm.controls.businessSegment.value;
+    if (!this.businessSegments[type].some((item) => item.value === segment)) {
+      this.empresaForm.controls.businessSegment.setValue(this.businessSegments[type][0].value);
+    }
   }
   formatearCuit(): void {
     const control = this.empresaForm.controls.cuit;
