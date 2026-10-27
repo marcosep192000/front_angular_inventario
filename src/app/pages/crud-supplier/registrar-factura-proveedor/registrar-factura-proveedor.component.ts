@@ -1,5 +1,7 @@
 import {
   ChangeDetectorRef,
+  HostListener,
+  OnDestroy,
   Component,
   OnInit,
   ViewChild
@@ -46,6 +48,8 @@ import {
   ImpuestoFacturaProveedor
 } from './impuestos-factura/impuestos-factura.component';
 import { supplierInvoiceErrorMessage } from './supplier-invoice-loading.utils';
+import { AdministracionService } from '../../../services/administracion.service';
+import { TokenService } from '../../../services/token.service';
 
 
 @Component({
@@ -78,7 +82,55 @@ import { supplierInvoiceErrorMessage } from './supplier-invoice-loading.utils';
     './registrar-factura-proveedor.component.css'
 })
 export class RegistrarFacturaProveedorComponent
-  implements OnInit {
+  implements OnInit, OnDestroy {
+
+  draftLoading = true;
+  draftPending = false;
+  private draftKey = '';
+  private draftTimer?: ReturnType<typeof setTimeout>;
+  private draftRestoring = false;
+  private draftSuppressed = false;
+  private draftDiscarded = false;
+  private userEditedDraft = false;
+  get mostrarBorradorProveedor(): boolean { return this.draftPending && !!this.draftKey; }
+
+  @HostListener('input') @HostListener('change') onDraftInput(): void { if (this.draftSuppressed || this.draftRestoring) return; this.userEditedDraft = true; this.draftDiscarded = false; this.scheduleDraft(); }
+  @HostListener('window:beforeunload') beforeUnload(): void { this.saveDraft(); }
+  ngOnDestroy(): void { this.saveDraft(); }
+  private scheduleDraft(): void {
+    if (this.draftPending || this.draftLoading || this.draftRestoring || this.draftSuppressed) return;
+    clearTimeout(this.draftTimer); this.draftTimer = setTimeout(() => this.saveDraft(), 500);
+  }
+  private saveDraft(): void {
+    clearTimeout(this.draftTimer);
+    const header = this.datosProveedorComponent?.formInvoice;
+    const detail = this.datosDetallesProveedorComponent; const taxes = this.impuestosComponent;
+    if (!this.userEditedDraft || this.draftDiscarded || !this.draftKey || this.draftPending || this.draftLoading || this.draftRestoring || this.draftSuppressed || !header || !detail || !taxes) return;
+    const data = { header: header.getRawValue(), products: detail.products, productForm: detail.formProduct?.getRawValue(), product: detail.product, selectedProductSupplier: detail.selectedProductSupplier, inventoryConfig: detail.inventoryConfig, purchasePresentations: detail.purchasePresentations, descuentos: detail.descuentos, nuevoDescuentoPorcentaje: detail.nuevoDescuentoPorcentaje, nuevoDescuentoDescripcion: detail.nuevoDescuentoDescripcion, code: detail.code, searchMode: detail.searchMode, showForm: detail.showForm, taxes: taxes.impuestos, nuevoTipo: taxes.nuevoTipo, nuevoDescripcion: taxes.nuevoDescripcion, nuevoPorcentaje: taxes.nuevoPorcentaje };
+    if (!this.esBorradorSignificativo(data)) { try { localStorage.removeItem(this.draftKey); } catch {} return; }
+    try { localStorage.setItem(this.draftKey, JSON.stringify(data)); } catch { this.toast.warning('No se pudo guardar el borrador.'); }
+  }
+  private esBorradorSignificativo(data: any): boolean { const h = data?.header || {}; const pf = data?.productForm || {}; const today = new Date().toISOString().slice(0, 10); const dateOnly = (v: any) => v instanceof Date ? v.toISOString().slice(0, 10) : String(v || '').split('T')[0]; const fechaAutomatica = !h.dateOfEntry || dateOnly(h.dateOfEntry) === today; const vencimientoAutomatico = h.tipoDeCuentaEnum === 'CONTADO' && (!h.dueDate || dateOnly(h.dueDate) === today); const formaPagoEditada = !!h.tipoDeCuentaEnum && h.tipoDeCuentaEnum !== 'CONTADO'; return !!String(h.idInvoice || '').trim() || !!h.provider || !!h.montoTotal || formaPagoEditada || (!fechaAutomatica && !!h.dateOfEntry) || (!vencimientoAutomatico && !!h.dueDate) || (Array.isArray(data?.products) && data.products.length > 0) || (Array.isArray(data?.taxes) && data.taxes.length > 0) || !!String(data?.code || '').trim() || Number(pf.quantity) > 0; }
+  continuarBorrador(): void {
+    if (!this.draftKey || !this.datosProveedorComponent?.formInvoice || !this.datosDetallesProveedorComponent || !this.impuestosComponent) return;
+    try { const d = JSON.parse(localStorage.getItem(this.draftKey) || 'null'); if (!d) return; this.draftRestoring = true;
+      this.datosProveedorComponent.formInvoice.patchValue(d.header, { emitEvent: false }); this.datosProveedor = { ...d.header }; this.previousProviderId = d.header.provider ? Number(d.header.provider) : null;
+      const detail = this.datosDetallesProveedorComponent; Object.assign(detail, { products: d.products || [], product: d.product || null, selectedProductSupplier: d.selectedProductSupplier || null, inventoryConfig: d.inventoryConfig || null, purchasePresentations: d.purchasePresentations || [], descuentos: d.descuentos || [], nuevoDescuentoPorcentaje: d.nuevoDescuentoPorcentaje ?? null, nuevoDescuentoDescripcion: d.nuevoDescuentoDescripcion || '', code: d.code || '', searchMode: d.searchMode || 'supplier', showForm: !!d.showForm }); if (d.productForm && detail.formProduct) detail.formProduct.patchValue(d.productForm, { emitEvent: false });
+      const taxes = this.impuestosComponent; taxes.impuestos = d.taxes || []; taxes.nuevoTipo = d.nuevoTipo || ''; taxes.nuevoDescripcion = d.nuevoDescripcion || ''; taxes.nuevoPorcentaje = d.nuevoPorcentaje ?? null; this.productos = [...detail.products]; this.impuestos = [...taxes.impuestos]; this.showFormSubtotal = this.productos.length > 0; this.calcularTotales(); this.draftPending = false;
+    } catch { this.toast.error('No se pudo recuperar el borrador.'); } finally { this.draftRestoring = false; }
+  }
+  descartarBorrador(): void {
+    this.draftSuppressed = true;
+    this.draftDiscarded = true;
+    clearTimeout(this.draftTimer);
+    try {
+      if (this.draftKey) localStorage.removeItem(this.draftKey);
+      this.draftPending = false;
+      this.userEditedDraft = false;
+      this.resetFormulario();
+    } catch { this.toast.error('No se pudo descartar el borrador.'); }
+    finally { this.userEditedDraft = false; this.draftSuppressed = false; }
+  }
 
 
   // =========================================================
@@ -214,6 +266,9 @@ export class RegistrarFacturaProveedorComponent
     private dialog:
       MatDialog,
 
+    private administracion: AdministracionService,
+    private tokenService: TokenService,
+
     private cdRef:
       ChangeDetectorRef
 
@@ -225,8 +280,12 @@ export class RegistrarFacturaProveedorComponent
   // =========================================================
 
   ngOnInit(): void {
-
-    // Los datos llegan desde los componentes hijos.
+    const usuario = this.tokenService.getUserId() || this.tokenService.getUserName();
+    if (!usuario) { this.draftLoading = false; return; }
+    this.administracion.obtenerEmpresa().subscribe({
+      next: empresa => { this.draftLoading = false; if (!empresa?.id) return; this.draftKey = `pixels:factura-proveedor:${empresa.id}:${encodeURIComponent(String(usuario))}:factura`; try { const raw = localStorage.getItem(this.draftKey); if (raw) { const draft = JSON.parse(raw); this.draftPending = this.esBorradorSignificativo(draft); if (!this.draftPending) localStorage.removeItem(this.draftKey); } } catch { this.toast.warning('No se puede acceder a los borradores.'); } },
+      error: () => { this.draftLoading = false; }
+    });
 
   }
 
@@ -238,6 +297,8 @@ export class RegistrarFacturaProveedorComponent
   datosHijo1Change(
     datos: any
   ): void {
+
+    this.scheduleDraft();
 
     const nextProviderId = datos?.provider ? Number(datos.provider) : null;
 
@@ -291,6 +352,8 @@ export class RegistrarFacturaProveedorComponent
     productos: ProductItemBuy[]
   ): void {
 
+    this.scheduleDraft();
+
     this.productos =
       productos ?? [];
 
@@ -320,6 +383,8 @@ export class RegistrarFacturaProveedorComponent
   datosImpuestosChange(
     impuestos: ImpuestoFacturaProveedor[]
   ): void {
+
+    this.scheduleDraft();
 
     this.impuestos =
       impuestos ?? [];
@@ -852,8 +917,9 @@ export class RegistrarFacturaProveedorComponent
               iva,
 
 
+            // La alícuota de la línea es la fuente de verdad; el catálogo
+            // puede conservar otra alícuota histórica del producto.
             tipoIva:
-              producto.tipoIva ??
               this.obtenerTipoIva(
                 iva
               ),
@@ -1062,7 +1128,11 @@ export class RegistrarFacturaProveedorComponent
             );
 
 
+            this.draftSuppressed = true;
+            clearTimeout(this.draftTimer);
+            try { if (this.draftKey) localStorage.removeItem(this.draftKey); } catch { /* conservar flujo confirmado */ }
             this.resetFormulario();
+            this.draftSuppressed = false;
 
 
             this.guardando =

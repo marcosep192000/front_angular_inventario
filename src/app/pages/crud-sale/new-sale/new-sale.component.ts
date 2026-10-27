@@ -116,6 +116,20 @@ import {
   styleUrl: './new-sale.component.css',
 })
 export class NewSaleComponent implements OnInit, OnDestroy {
+  saleDraftPending = false;
+  saleDraftLoading = true;
+  private saleDraftKey = '';
+  private saleDraftTimer?: ReturnType<typeof setTimeout>;
+  private saleDraftRestoring = false;
+  private saleDraftSuppressed = false;
+  get mostrarBorradorVenta(): boolean { return this.saleDraftPending && !!this.saleDraftKey; }
+  @HostListener('input') @HostListener('change') onSaleDraftInput(): void { this.scheduleSaleDraft(); }
+  @HostListener('window:beforeunload') beforeSaleUnload(): void { this.saveSaleDraft(); }
+  private scheduleSaleDraft(): void { if (this.saleDraftPending || this.saleDraftLoading || this.saleDraftRestoring || this.saleDraftSuppressed) return; clearTimeout(this.saleDraftTimer); this.saleDraftTimer = setTimeout(() => this.saveSaleDraft(), 500); }
+  private esBorradorVentaSignificativo(data: any): boolean { const c = data?.selectedClient; const cuit = String(c?.cuit ?? c?.cuitCuil ?? '').replace(/\D/g, ''); const consumidorFinal = !!c && ((/^0+$/.test(cuit) && cuit.length > 0) || c?.condicionIva === 'CONSUMIDOR_FINAL' || /consumidor\s*final/i.test(String(c.name ?? c.nombre ?? ''))); const trabajo = Array.isArray(data?.products) && data.products.length > 0 || !!String(data?.code || '').trim() || (!!c && !consumidorFinal); return trabajo || data?.modoFacturacion !== 'INTERNA' || data?.condicionVenta !== 'CONTADO' || data?.medioPago !== 'EFECTIVO' || (!!data?.tipoDocumento && data.tipoDocumento !== 'FACTURA_C' && !consumidorFinal && (!!c || !!String(data?.code || '').trim())); }
+  private saveSaleDraft(): void { clearTimeout(this.saleDraftTimer); if (!this.saleDraftKey || this.saleDraftPending || this.saleDraftLoading || this.saleDraftRestoring || this.saleDraftSuppressed) return; const data = { selectedClient: this.selectedClient, tipoDocumento: this.tipoDocumento, modoFacturacion: this.modoFacturacion, condicionVenta: this.condicionVenta, medioPago: this.medioPago, products: this.products, code: this.code, puntoCajaId: this.puntoCajaId, saleCommon: this.saleCommon }; if (!this.esBorradorVentaSignificativo(data)) return; try { localStorage.setItem(this.saleDraftKey, JSON.stringify(data)); } catch { this.toastr.warning('No se pudo guardar el borrador de venta.'); } }
+  continuarFacturaBorrador(): void { if (!this.saleDraftKey) return; try { const d = JSON.parse(localStorage.getItem(this.saleDraftKey) || 'null'); if (!d) return; this.saleDraftRestoring = true; this.selectedClient = d.selectedClient || null; this.tipoDocumento = d.tipoDocumento || 'FACTURA_C'; this.modoFacturacion = d.modoFacturacion || 'INTERNA'; this.condicionVenta = d.condicionVenta || 'CONTADO'; this.medioPago = d.medioPago ?? 'EFECTIVO'; this.products = d.products || []; this.code = d.code || ''; this.puntoCajaId = d.puntoCajaId ?? this.puntoCajaId; this.saleCommon = d.saleCommon; this.saleDraftPending = false; } catch { this.toastr.error('No se pudo recuperar el borrador de venta.'); } finally { this.saleDraftRestoring = false; } }
+  descartarFacturaBorrador(): void { try { localStorage.removeItem(this.saleDraftKey); this.saleDraftPending = false; } catch { this.toastr.error('No se pudo descartar el borrador.'); } }
   @ViewChildren('resultadoProducto', { read: ElementRef })
   private resultadosProducto!: QueryList<ElementRef<HTMLElement>>;
   // =====================================================
@@ -236,6 +250,8 @@ export class NewSaleComponent implements OnInit, OnDestroy {
   // =====================================================
 
   ngOnInit(): void {
+    const user = this.tokenService.getUserId() || this.tokenService.getUserName();
+    if (user) this.administracionService.obtenerEmpresa().subscribe({ next: e => { this.saleDraftLoading = false; if (!e?.id) return; this.saleDraftKey = `pixels:factura-venta:${e.id}:${encodeURIComponent(String(user))}:venta`; try { const raw = localStorage.getItem(this.saleDraftKey); if (raw) { const draft = JSON.parse(raw); this.saleDraftPending = this.esBorradorVentaSignificativo(draft); if (!this.saleDraftPending) localStorage.removeItem(this.saleDraftKey); } } catch { /* almacenamiento no disponible */ } }, error: () => this.saleDraftLoading = false }); else this.saleDraftLoading = false;
     this.inicializarBuscador();
     this.seleccionarConsumidorFinal();
     this.cargarCondicionIvaEmisor();
@@ -331,6 +347,7 @@ export class NewSaleComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.saveSaleDraft();
     const sessionId = this.scannerSession?.sessionId;
     this.limpiarConexionScanner();
     if (sessionId) this.scannerService.closeSession(sessionId).subscribe({ error: () => undefined });
@@ -440,10 +457,9 @@ export class NewSaleComponent implements OnInit, OnDestroy {
         this.selectedClient = cliente;
         this.actualizarTipoFactura(cliente);
       },
-      error: () =>
-        this.toastr.warning(
-          'No se encontró el cliente Consumidor Final (CUIT 0).',
-        ),
+      error: () => {
+        this.selectedClient = undefined;
+      },
     });
   }
 
@@ -1018,7 +1034,7 @@ export class NewSaleComponent implements OnInit, OnDestroy {
     // =============================================
 
     if (!this.selectedClient) {
-      this.toastr.warning('Debe seleccionar un cliente.');
+      this.toastr.error('No se encontró el cliente Consumidor Final (CUIT 0).');
 
       return;
     }
@@ -2035,7 +2051,11 @@ export class NewSaleComponent implements OnInit, OnDestroy {
             data: { ticketId: response.id, document: initialFiscal },
           });
         }
+        this.saleDraftSuppressed = true;
+        clearTimeout(this.saleDraftTimer);
+        try { if (this.saleDraftKey) localStorage.removeItem(this.saleDraftKey); } catch { /* la venta ya fue confirmada */ }
         this.limpiarVenta();
+        this.saleDraftSuppressed = false;
         this.generarPdfAlGuardar = true;
       },
       error: (error: any) => {

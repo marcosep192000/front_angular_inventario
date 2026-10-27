@@ -26,7 +26,7 @@ describe('GastronomyService delivery cash', () => {
   });
 
   it('posts the exact dispatch body once', () => {
-    const body = { courierEmployeeId: 77, tipoDocumento: 'FACTURA_C' as const, clientId: 9 };
+    const body = { courierId: 77, tipoDocumento: 'FACTURA_C' as const, clientId: 9 };
     service.dispatchDeliveryCash(44, body).subscribe();
     const request = http.expectOne(`${base}/cloud-orders/44/dispatch`);
     expect(request.request.method).toBe('POST');

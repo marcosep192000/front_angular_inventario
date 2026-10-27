@@ -1,0 +1,56 @@
+<section class="reservation-dialog">
+  <h2 mat-dialog-title>{{ reservation ? 'Editar reserva' : 'Nueva reserva' }}</h2>
+  <mat-dialog-content [formGroup]="form">
+    <div class="reservation-dialog__grid">
+      <mat-form-field appearance="outline">
+        <mat-label>Mesa</mat-label>
+        <mat-select formControlName="tableId">
+          @for (table of data.tables; track table.id) {
+            <mat-option [value]="table.id">{{ table.name }}</mat-option>
+          }
+        </mat-select>
+        @if (form.controls.tableId.hasError('min')) { <mat-error>Seleccioná una mesa.</mat-error> }
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Cantidad de personas</mat-label>
+        <input matInput type="number" min="1" formControlName="partySize">
+        @if (form.controls.partySize.hasError('min')) { <mat-error>Debe ser mayor a cero.</mat-error> }
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Cliente</mat-label>
+        <input matInput formControlName="customerName" maxlength="160">
+        @if (form.controls.customerName.hasError('required')) { <mat-error>El cliente es obligatorio.</mat-error> }
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Teléfono</mat-label>
+        <input matInput formControlName="customerPhone" maxlength="80">
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Fecha</mat-label>
+        <input matInput type="date" formControlName="date">
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Inicio</mat-label>
+        <input matInput type="time" formControlName="startsAt">
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Fin</mat-label>
+        <input matInput type="time" formControlName="endsAt">
+      </mat-form-field>
+      <mat-form-field appearance="outline" class="reservation-dialog__observation">
+        <mat-label>Observaciones</mat-label>
+        <textarea matInput rows="2" formControlName="observation" maxlength="1000"></textarea>
+      </mat-form-field>
+    </div>
+    @if (checkingAvailability) { <p class="reservation-dialog__checking">Consultando disponibilidad…</p> }
+    @if (available === false || availabilityError) { <p class="reservation-dialog__availability reservation-dialog__availability--unavailable">{{ availabilityError }}</p> }
+    @if (available === true) { <p class="reservation-dialog__availability reservation-dialog__availability--available">Mesa disponible para ese horario.</p> }
+    @if (serverError) { <p class="reservation-dialog__availability reservation-dialog__availability--unavailable">{{ serverError }}</p> }
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" (click)="cancel()" [disabled]="saving">Cancelar</button>
+    <button mat-raised-button color="primary" type="button" (click)="save()" [disabled]="saving">
+      @if (saving) { <mat-spinner diameter="18"></mat-spinner> } @else { Guardar }
+    </button>
+  </mat-dialog-actions>
+</section>

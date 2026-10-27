@@ -1,4 +1,4 @@
-import { Component, inject, Inject } from '@angular/core';
+import { Component, inject, Input } from '@angular/core';
 import { SpinnerService } from '../../services/spinner.service';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -30,4 +30,6 @@ import { FastAccesComponent } from '../dasboard/fastAcces/fast-acces/fast-acces.
 export class SpinnerComponent {
   private readonly spinner = inject(SpinnerService);
   isLoading = this.spinner.isLoading;
+  @Input() visible: boolean | null = null;
+  mostrar(): boolean { return this.visible ?? this.isLoading(); }
 }

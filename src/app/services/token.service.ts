@@ -125,9 +125,15 @@ export class TokenService {
 
   private checkToken(): void {
     if (this.isBrowser() && this.helper) {
-      const token = this.getToken();
-      if (!this.isTokenValid()) this.logOut();
-      else this.loggedIn.next(true);
+      if (!this.isTokenValid()) {
+        // La comprobación inicial es pasiva: no debe reemplazar una ruta
+        // pública (por ejemplo, el acceso móvil /mozo/login) por /login.
+        // Los cierres de sesión explícitos siguen usando logOut().
+        this.limpiarSesionLocal();
+        this.loggedIn.next(false);
+        return;
+      }
+      this.loggedIn.next(true);
     }
   }
 

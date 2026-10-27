@@ -1,46 +1,44 @@
 <section class="kitchen">
   <header class="kitchen__header">
-    <div>
-      <p class="kitchen__eyebrow">PIXELS · COCINA</p>
-      <h1>Comandas activas</h1>
-      <p class="kitchen__subtitle">Prepará, marcá listo y entregá cada producto.</p>
+    <div><p class="kitchen__eyebrow">PIXELS · COCINA</p><h1>Comandas activas</h1><p class="kitchen__subtitle">Cada producto avanza de forma independiente.</p></div>
+    <div class="kitchen__actions">
+      <button mat-stroked-button class="kitchen__sound" type="button" (click)="toggleSound()"><mat-icon>{{ soundEnabled ? 'volume_up' : 'volume_off' }}</mat-icon>{{ soundEnabled ? (audioReady ? 'SONIDO ACTIVO' : 'HABILITANDO SONIDO') : 'ACTIVAR SONIDO' }}</button>
+      <button mat-stroked-button class="kitchen__sound" type="button" (click)="testSound()" [disabled]="!soundEnabled"><mat-icon>play_circle</mat-icon>PROBAR SONIDO</button>
+      <button mat-stroked-button class="kitchen__refresh" type="button" (click)="load()" [disabled]="loading"><mat-icon>refresh</mat-icon>ACTUALIZAR</button>
     </div>
-    <button mat-stroked-button class="kitchen__refresh" type="button" (click)="load()" [disabled]="loading"><mat-icon>refresh</mat-icon> ACTUALIZAR</button>
   </header>
+  @if (arrivalAlerts.length) { <section class="kitchen__new-orders" role="status"><mat-icon>notifications_active</mat-icon><span>@for (alert of arrivalAlerts; track alert.orderId + ':' + alert.newOrder; let last = $last) { <strong>{{ alert.newOrder ? 'Nueva comanda' : 'Productos agregados' }}</strong> #{{ alert.orderId }} · {{ alert.place }}: {{ alert.products.join(', ') }}@if (!last) { — } }</span><button mat-button type="button" (click)="dismissNewOrders()">VISTO</button></section> }
   @if (loading) {
     <div class="kitchen__state"><mat-spinner diameter="30"></mat-spinner><span>Cargando pedidos de cocina…</span></div>
   } @else {
     <div class="kitchen-board">
       @for (column of columns; track column.status) {
         <section class="kitchen-column" [class.kitchen-column--new]="column.status === 'NEW'" [class.kitchen-column--preparing]="column.status === 'IN_PREPARATION'" [class.kitchen-column--ready]="column.status === 'READY'">
-          <header class="kitchen-column__header"><h2>{{ column.title }}</h2><span class="kitchen-column__count">{{ countFor(column.status) }}</span></header>
-          @if (!ordersFor(column.status).length) { <p class="kitchen-column__empty">Sin pedidos en esta etapa.</p> }
-          @for (order of ordersFor(column.status); track order.orderId) {
-            <article class="kitchen-card">
-              <header class="kitchen-card__header"><div><span class="kitchen-card__eyebrow">PEDIDO #{{ order.orderId }}</span><strong>{{ consumptionLabel(order.items[0]) }}</strong></div><span class="kitchen-card__items-count">{{ order.items.length }} {{ order.items.length === 1 ? 'producto' : 'productos' }}</span></header>
-              @for (item of order.items; track item.itemId) {
-              <section class="kitchen-item">
-              <div class="kitchen-card__meta"><span>COMANDA #{{ item.orderId }}</span><time [attr.datetime]="item.kitchenSentAt">{{ elapsed(item) }}</time></div>
-              <p class="kitchen-card__place"><mat-icon>table_restaurant</mat-icon>{{ consumptionLabel(item) }}</p>
-              <h3>{{ item.productNameSnapshot }}</h3>
-              <strong class="kitchen-card__quantity">× {{ item.quantity }}</strong>
-              @if (item.variantSnapshot) { <p class="kitchen-card__variant">{{ item.variantSnapshot }}</p> }
-              @if (item.observation) { <p class="kitchen-card__observation">{{ item.observation }}</p> }
-              @if (item.modifiers.length) { <ul class="kitchen-card__modifiers">@for (modifier of item.modifiers; track modifier.optionId) { <li>+ {{ modifier.optionName }}</li> }</ul> }
-              @if (item.preparationStatus === 'NEW') {
-                <button mat-flat-button class="kitchen-card__action kitchen-card__action--prepare" type="button" (click)="prepare(item)" [disabled]="isChanging(item)">@if (isChanging(item)) { <mat-spinner diameter="18"></mat-spinner> } @else { PREPARAR }</button>
-              } @else if (item.preparationStatus === 'IN_PREPARATION') {
-                <button mat-flat-button class="kitchen-card__action kitchen-card__action--ready" type="button" (click)="ready(item)" [disabled]="isChanging(item)">@if (isChanging(item)) { <mat-spinner diameter="18"></mat-spinner> } @else { MARCAR LISTO }</button>
-              } @else {
-                <span class="kitchen-card__ready">LISTO PARA ENTREGAR</span>
-              }
+          <header class="kitchen-column__header"><h2>{{ column.title }}</h2><span class="kitchen-column__count">{{ itemsFor(column.status).length }}</span></header>
+          @if (!itemsFor(column.status).length) { <p class="kitchen-column__empty">Sin productos en esta etapa.</p> }
+          @for (item of itemsFor(column.status); track item.itemId) {
+            <article class="kitchen-card" [class.kitchen-card--arrival]="isNewOrder(item)" [attr.data-status]="item.preparationStatus">
+              <header class="kitchen-card__header">
+                <strong>COMANDA #{{ item.orderId }}</strong>
+                <span class="kitchen-card__status">{{ item.preparationStatus === 'NEW' ? 'NUEVO' : item.preparationStatus === 'IN_PREPARATION' ? 'PREPARANDO' : 'LISTO' }}</span>
+              </header>
+              <div class="kitchen-card__context">
+                <p class="kitchen-card__place"><mat-icon>{{ item.consumptionType === 'DELIVERY' ? 'delivery_dining' : item.consumptionType === 'PICKUP' ? 'shopping_bag' : 'table_restaurant' }}</mat-icon>{{ consumptionLabel(item) }}</p>
+                @if (waitElapsed(item); as wait) { <time [attr.datetime]="item.orderCreatedAt">{{ wait }}</time> }
+              </div>
+              <section class="kitchen-card__product">
+                <strong class="kitchen-card__quantity">{{ item.quantity }}×</strong>
+                <div><h3>{{ item.productNameSnapshot }}</h3>@if (item.variantSnapshot) { <p class="kitchen-card__variant">{{ item.variantSnapshot }}</p> }</div>
               </section>
-              }
-              @if (orderReady(order) && isCodOrder(order)) {
-                <p class="kitchen-card__ready">Pedido listo. Despachalo con cadete desde Pedidos Online.</p>
-              } @else if (orderReady(order)) {
-                <button mat-flat-button class="kitchen-card__action kitchen-card__action--deliver" type="button" (click)="deliverOrder(order)" [disabled]="isDelivering(order.orderId)">@if (isDelivering(order.orderId)) { <mat-spinner diameter="18"></mat-spinner> } @else { ENTREGAR PEDIDO COMPLETO }</button>
-              }
+              @if (item.modifiers.length) { <ul class="kitchen-card__modifiers">@for (modifier of item.modifiers; track modifier.optionId) { <li>+ {{ modifier.optionName }}</li> }</ul> }
+              @if (item.observation) { <p class="kitchen-card__observation">{{ item.observation }}</p> }
+              <footer class="kitchen-card__footer">
+                @if (item.preparationStatus === 'NEW') {
+                  <button mat-flat-button class="kitchen-card__action kitchen-card__action--prepare" type="button" (click)="prepare(item)" [disabled]="isChanging(item)">@if (isChanging(item)) { <mat-spinner diameter="18"></mat-spinner> } @else { PREPARAR }</button>
+                } @else if (item.preparationStatus === 'IN_PREPARATION') {
+                  <button mat-flat-button class="kitchen-card__action kitchen-card__action--ready" type="button" (click)="ready(item)" [disabled]="isChanging(item)">@if (isChanging(item)) { <mat-spinner diameter="18"></mat-spinner> } @else { LISTO }</button>
+                } @else { <span class="kitchen-card__ready">LISTO PARA ENTREGAR</span> }
+              </footer>
             </article>
           }
         </section>

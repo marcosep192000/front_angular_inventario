@@ -1,29 +1,40 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Subscription, catchError, finalize, forkJoin, interval, of } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import {
   GastronomyOrderResponse,
+  GastronomyBillRequest,
   GastronomyGroup,
   GastronomyTable,
+  GastronomyWaiterReadyItem,
 } from '../../interfaces/gastronomy';
-import { GastronomyService } from '../../services/gastronomy.service';
-import { ProductService } from '../../services/product.service';
+import { WaiterApiService } from '../../services/waiter-api.service';
+import { WaiterSessionService } from '../../services/waiter-session.service';
+import { Router } from '@angular/router';
 @Component({
   selector: 'app-gastronomy-waiter',
   standalone: true,
   imports: [CommonModule, FormsModule],
   template: `<main>
     <header>
-      <b>PIXELS<br /><small>MOZO · SALÓN</small></b
-      ><button (click)="load()">ACTUALIZAR</button>
+        <b>PIXELS<br /><small>MOZO · SALÓN</small></b
+      ><span class="header-actions"><button class="header-action ready-counter" *ngIf="readyItems.length" (click)="showReady = !showReady">{{ readyItems.length }} LISTO{{ readyItems.length === 1 ? '' : 'S' }}</button><button class="header-action" (click)="load()">ACTUALIZAR</button><button class="header-action header-action--exit" (click)="logout()">SALIR</button></span>
     </header>
+    <section class="ready-notices" *ngIf="readyItems.length && showReady">
+      <b>PRODUCTOS LISTOS PARA ENTREGAR</b>
+      <button *ngFor="let item of readyItems" class="ready-notice" [class.ready-notice--new]="newReadyItemIds.has(item.itemId)" (click)="open(item.orderId); showReady = false">
+        <span>{{ item.tableName || 'COMANDA #' + item.orderId }}</span>
+        <strong>{{ item.quantity }} Ã— {{ item.productName }}</strong>
+      </button>
+    </section>
     <p *ngIf="loading">Cargando mesas…</p>
     <section *ngIf="error">
       <p>No pudimos cargar las mesas.</p>
       <button (click)="load()">REINTENTAR</button>
     </section>
     <section class="grid" *ngIf="!loading && !error && !order">
-      <button class="table" *ngFor="let t of tables" (click)="select(t)">
+      <button class="table" [class.table--occupied]="t.occupied" *ngFor="let t of tables" (click)="select(t)">
         <b>{{ t.name }}</b
         ><span>{{ t.occupied ? 'OCUPADA' : 'LIBRE' }}</span
         ><small *ngIf="t.occupied"
@@ -34,9 +45,14 @@ import { ProductService } from '../../services/product.service';
       </button>
     </section>
     <section *ngIf="order" class="order">
-      <button (click)="adding = false; back()">← VOLVER A MESAS</button>
+      <button class="back-action" (click)="adding = false; back()">← VOLVER A MESAS</button>
       <h2>{{ order.tableName }} · COMANDA #{{ order.id }}</h2>
       <p>{{ order.status }} · {{ order.total | currency: 'ARS' }}</p>
+      <section class="bill-request" *ngIf="billRequest; else requestBillAction">
+        <b>SOLICITUD DE CUENTA PENDIENTE</b><small>Esperando resolución en Salón.</small>
+        <button [disabled]="billChanging" (click)="cancelBillRequest()">{{ billChanging ? 'CANCELANDO…' : 'CANCELAR SOLICITUD' }}</button>
+      </section>
+      <ng-template #requestBillAction><button class="bill-action" [disabled]="billChanging" (click)="requestBill()">{{ billChanging ? 'SOLICITANDO…' : 'SOLICITAR CUENTA' }}</button></ng-template>
       <article *ngFor="let i of order.items">
         <b>{{ i.quantity }} × {{ i.productName }}</b
         ><small *ngFor="let m of i.modifiers">+ {{ m.optionName }}</small
@@ -44,7 +60,9 @@ import { ProductService } from '../../services/product.service';
         ><small>{{
           i.kitchenSentAt ? 'EN COCINA' : 'PENDIENTE DE ENVÍO'
         }}</small>
-      </article>
+        <small class="item-status" [class.item-status--ready]="canDeliver(i)" [class.item-status--delivered]="!!i.deliveredAt">{{ itemStatus(i) }}</small>
+        <button class="deliver-action" *ngIf="canDeliver(i)" [disabled]="isDelivering(i.id)" (click)="deliver(i)">{{ isDelivering(i.id) ? 'ENTREGANDO…' : 'ENTREGAR' }}</button>
+       </article>
       <button *ngIf="!adding" (click)="adding = true">
         + AGREGAR PRODUCTO
       </button>
@@ -146,10 +164,45 @@ import { ProductService } from '../../services/product.service';
       .table small, article small { color: #334155; font-size: .95rem; }
       .table em { color: #fff; background: #0f766e; padding: 10px; border-radius: 8px; text-align: center; font-weight: 800; }
       @media (max-width: 440px) { main { padding: 12px; } .grid { grid-template-columns: 1fr; } .table { min-height: 170px; } }
+      :host { display: block; min-height: 100dvh; }
+      main { max-width: 430px; padding: 16px; background: #f7f4ff; color: #2e1065; }
+      header { gap: 10px; background: linear-gradient(135deg, #4c1d95, #7c3aed); box-shadow: 0 6px 20px rgba(76,29,149,.22); }
+      header b { letter-spacing: .05em; }
+      header small { font-size: .72rem; letter-spacing: .12em; }
+      .header-actions { display: flex; gap: 6px; }
+      .ready-counter { background: #15803d; }
+      .ready-notices { display: grid; gap: 8px; margin: 0 0 16px; padding: 13px; border: 1px solid #c4b5fd; border-radius: 14px; background: #ede9fe; color: #4c1d95; }
+      .ready-notices > b { font-size: .75rem; letter-spacing: .05em; }
+      .ready-notice { display: grid; min-height: 0; gap: 3px; padding: 11px 12px; margin: 0; text-align: left; background: #fff; color: #4c1d95; }
+      .ready-notice span { font-size: .75rem; font-weight: 800; }
+      .ready-notice--new { border-color: #22c55e; background: #f0fdf4; animation: ready-pulse 1.1s ease-in-out 3; }
+      @keyframes ready-pulse { 50% { transform: scale(1.015); box-shadow: 0 0 0 4px rgba(34,197,94,.18); } }
+      button { min-height: 48px; background: #6d28d9; border: 1px solid transparent; transition: transform .15s ease, background .15s ease; }
+      button:not(:disabled):active { transform: scale(.98); }
+      .header-action { min-height: 40px; padding: 8px 10px; margin: 0; font-size: .7rem; background: rgba(255,255,255,.18); }
+      .header-action--exit { background: rgba(46,16,101,.35); }
+      .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+      .table, article { border: 1px solid #ddd6fe; box-shadow: 0 4px 15px rgba(76,29,149,.10); }
+      .table { min-height: 174px; padding: 16px 14px; }
+      .table--occupied { border-color: #a78bfa; background: #faf8ff; }
+      .table b { color: #4c1d95; }
+      .table span { color: #6d28d9; }
+      .table em { background: #6d28d9; }
+      article { gap: 8px; }
+      article b { color: #3b0764; font-size: 1.04rem; }
+      .item-status { display: inline-flex; width: fit-content; margin-top: 3px; padding: 6px 9px; border-radius: 999px; color: #5b456f; background: #ede9fe; font-weight: 800; font-size: .74rem; letter-spacing: .02em; }
+      .item-status--ready { color: #14532d; background: #dcfce7; box-shadow: inset 0 0 0 1px #86efac; }
+      .item-status--delivered { color: #475569; background: #e2e8f0; }
+      .deliver-action { margin-top: 4px; color: #fff; background: #15803d; box-shadow: 0 4px 10px rgba(21,128,61,.20); }
+      .bill-request { display: grid; gap: 6px; margin: 4px 0 10px; padding: 12px; border: 1px solid #f59e0b; border-radius: 12px; color: #92400e; background: #fffbeb; }
+      .bill-request small { color: #92400e; }.bill-request button { background: #b45309; }.bill-action { background: #7c3aed; }
+      .back-action { background: #ede9fe; border-color: #c4b5fd; color: #5b21b6; }
+      input { min-height: 48px; border: 1px solid #c4b5fd; }
+      @media (max-width: 380px) { main { padding: 12px; } header { margin: -12px -12px 16px; padding: 12px; } .grid { gap: 9px; } .table { min-height: 160px; padding: 13px 11px; } .header-action { padding: 7px; font-size: .64rem; } }
     `,
   ],
 })
-export class GastronomyWaiterComponent implements OnInit {
+export class GastronomyWaiterComponent implements OnInit, OnDestroy {
   tables: GastronomyTable[] = [];
   order?: GastronomyOrderResponse;
   loading = false;
@@ -158,6 +211,7 @@ export class GastronomyWaiterComponent implements OnInit {
   adding = false;
   saving = false;
   sending = false;
+  private readonly delivering = new Set<number>();
   query = '';
   products: any[] = [];
   selected: any;
@@ -166,17 +220,30 @@ export class GastronomyWaiterComponent implements OnInit {
   groups: GastronomyGroup[] = [];
   selections: Record<number, number[]> = {};
   groupErrors: Record<number, string> = {};
+  billRequest?: GastronomyBillRequest;
+  billChanging = false;
+  readyItems: GastronomyWaiterReadyItem[] = [];
+  showReady = true;
+  readonly newReadyItemIds = new Set<number>();
+  private readonly seenReadyItemIds = new Set<number>();
+  private readyItemsLoaded = false;
+  private pollingReadyItems = false;
+  private readyPolling?: Subscription;
   constructor(
-    private api: GastronomyService,
-    private productApi: ProductService,
+    private api: WaiterApiService,
+    private session: WaiterSessionService,
+    private router: Router,
   ) {}
   ngOnInit() {
     this.load();
+    this.pollReadyItems();
+    this.readyPolling = interval(10_000).subscribe(() => this.pollReadyItems());
   }
+  ngOnDestroy(): void { this.readyPolling?.unsubscribe(); }
   load() {
     this.loading = true;
     this.error = false;
-    this.api.listTables().subscribe({
+    this.api.tables().subscribe({
       next: (x) => {
         this.tables = x.filter((t) => t.active);
         this.loading = false;
@@ -188,37 +255,38 @@ export class GastronomyWaiterComponent implements OnInit {
     });
   }
   select(t: GastronomyTable) {
-    if (t.occupied && t.orderId) return this.open(t.orderId);
+    if (t.occupied) {
+      if (t.orderId) this.open(t.orderId);
+      return;
+    }
     if (this.opening || !confirm(`¿Abrir una nueva comanda en ${t.name}?`))
       return;
     this.opening = true;
     this.api
-      .createOrder({
-        clientId: null,
-        consumptionType: 'TABLE',
-        tableId: t.id,
-        observation: null,
-      })
+      .openTable(t.id)
       .subscribe({
         next: (o) => {
           this.opening = false;
           this.order = o;
+          this.billRequest = undefined;
         },
         error: () => (this.opening = false),
       });
   }
   open(id: number) {
     this.resetForm();
-    this.api.getOrder(id).subscribe((o) => (this.order = o));
+    forkJoin({ order: this.api.order(id), bill: this.api.billRequest(id).pipe(catchError(() => of(null))) })
+      .subscribe(({ order, bill }) => { this.order = order; this.billRequest = bill ?? undefined; });
   }
   back() {
     this.resetForm();
     this.order = undefined;
+    this.billRequest = undefined;
     this.load();
   }
   search() {
-    this.productApi
-      .searchForSale(this.query)
+    this.api
+      .products(this.query)
       .subscribe((x) => (this.products = x as any[]));
   }
   choose(p: any) {
@@ -239,7 +307,7 @@ export class GastronomyWaiterComponent implements OnInit {
     if (!this.order || !this.selected || this.saving || !this.validSelections()) return;
     this.saving = true;
     this.api
-      .addOrderItem(this.order.id, {
+      .addItem(this.order.id, {
         productId: this.selected.id,
         variantId: null,
         presentationId: null,
@@ -261,6 +329,54 @@ export class GastronomyWaiterComponent implements OnInit {
   pending() {
     return !!this.order?.items.some((i) => !i.kitchenSentAt);
   }
+  itemStatus(item: GastronomyOrderResponse['items'][number]): string {
+    if (item.deliveredAt) return 'ENTREGADO';
+    if (!item.kitchenSentAt) return 'PENDIENTE DE ENVIO';
+    if (item.preparationStatus === 'READY') return 'LISTO PARA ENTREGAR';
+    return item.preparationStatus === 'IN_PREPARATION' ? 'EN PREPARACION' : 'PENDIENTE';
+  }
+  canDeliver(item: GastronomyOrderResponse['items'][number]): boolean { return !item.cancelled && !item.deliveredAt && item.preparationStatus === 'READY'; }
+  isDelivering(itemId: number): boolean { return this.delivering.has(itemId); }
+  deliver(item: GastronomyOrderResponse['items'][number]): void {
+    if (!this.order || !this.canDeliver(item) || this.delivering.has(item.id)) return;
+    const orderId = this.order.id;
+    this.delivering.add(item.id);
+    this.api.deliverItem(orderId, item.id).subscribe({
+      next: () => { this.delivering.delete(item.id); this.removeReadyItem(item.id); this.open(orderId); },
+      error: () => { this.delivering.delete(item.id); },
+    });
+  }
+  requestBill(): void {
+    if (!this.order || this.billRequest || this.billChanging) return;
+    this.billChanging = true;
+    this.api.requestBill(this.order.id).pipe(finalize(() => this.billChanging = false)).subscribe({ next: request => this.billRequest = request });
+  }
+  cancelBillRequest(): void {
+    if (!this.billRequest || this.billChanging) return;
+    this.billChanging = true;
+    this.api.cancelBillRequest(this.billRequest.id).pipe(finalize(() => this.billChanging = false)).subscribe({ next: () => this.billRequest = undefined });
+  }
+  private pollReadyItems(): void {
+    if (this.pollingReadyItems) return;
+    this.pollingReadyItems = true;
+    this.api.readyItems().pipe(finalize(() => this.pollingReadyItems = false)).subscribe({
+      next: items => {
+        const activeIds = new Set(items.map(item => item.itemId));
+        if (this.readyItemsLoaded) {
+          items.filter(item => !this.seenReadyItemIds.has(item.itemId)).forEach(item => this.newReadyItemIds.add(item.itemId));
+        }
+        activeIds.forEach(id => this.seenReadyItemIds.add(id));
+        [...this.newReadyItemIds].filter(id => !activeIds.has(id)).forEach(id => this.newReadyItemIds.delete(id));
+        this.readyItems = items;
+        this.readyItemsLoaded = true;
+      },
+      error: () => { /* A temporary polling failure must not interrupt the mobile screen. */ },
+    });
+  }
+  private removeReadyItem(itemId: number): void {
+    this.readyItems = this.readyItems.filter(item => item.itemId !== itemId);
+    this.newReadyItemIds.delete(itemId);
+  }
   private resetForm() { this.query = ''; this.products = []; this.selected = undefined; this.qty = 1; this.observation = ''; this.groups = []; this.selections = {}; this.groupErrors = {}; }
   send() {
     if (!this.order || this.sending) return;
@@ -273,4 +389,5 @@ export class GastronomyWaiterComponent implements OnInit {
       error: () => (this.sending = false),
     });
   }
+  logout() { this.readyPolling?.unsubscribe(); this.api.logout().subscribe({ complete: () => { this.session.clear(); this.router.navigateByUrl('/mozo/login'); }, error: () => { this.session.clear(); this.router.navigateByUrl('/mozo/login'); } }); }
 }

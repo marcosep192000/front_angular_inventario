@@ -89,6 +89,10 @@ export class ImptimirTicketComponent {
       });
   }
   private abrirImpresion(blob: Blob): void {
+    if (!blob || blob.size === 0) {
+      this.toast.error('No se pudo generar el PDF del comprobante.');
+      return;
+    }
     const url = URL.createObjectURL(blob);
     const win = window.open(url, '_blank');
     if (!win) {

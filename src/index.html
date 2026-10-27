@@ -2,12 +2,24 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>InventarioPixels</title>
+  <title>Inventario Pixels</title>
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <link rel="icon" type="image/x-icon" href="favicon.ico?v=20261013-final">
+  <link rel="manifest" href="manifest.mozo.webmanifest">
+  <link rel="apple-touch-icon" href="assets/branding/apple-touch-icon.png">
+  <meta name="theme-color" content="#5b21b6">
+  <style>
+    #pixels-startup{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:#fff;color:#5a00c2;font:700 25px Arial;gap:10px;transition:opacity .15s}
+    #pixels-startup .cube{width:30px;height:30px;position:relative;perspective:250px;transform-style:preserve-3d;animation:pixels-spin 5s linear infinite}
+    #pixels-startup .cube i{position:absolute;inset:0;display:grid;place-items:center;background:#5a00c2;color:#fff;font-style:normal;font-size:18px;font-weight:700}
+    #pixels-startup .cube i:nth-child(1){transform:translateZ(14.5px)}#pixels-startup .cube i:nth-child(2){transform:rotateY(180deg) translateZ(14.5px)}#pixels-startup .cube i:nth-child(3){transform:rotateY(-90deg) translateZ(14.5px)}#pixels-startup .cube i:nth-child(4){transform:rotateY(90deg) translateZ(14.5px)}#pixels-startup .cube i:nth-child(5){transform:rotateX(90deg) translateZ(14.5px)}#pixels-startup .cube i:nth-child(6){transform:rotateX(-90deg) translateZ(14.5px)}
+    @keyframes pixels-spin{to{transform:rotateX(360deg) rotateY(360deg)}}
+    app-root:not(:empty)~#pixels-startup{opacity:0;pointer-events:none}
+  </style>
 </head>
 <body class="mat-typography">
   <app-root></app-root>
+  <div id="pixels-startup" aria-live="polite"><span class="cube"><i>P</i><i>i</i><i>x</i><i>e</i><i>l</i><i>s</i></span><span>Cargando...</span></div>
 </body>
 </html>

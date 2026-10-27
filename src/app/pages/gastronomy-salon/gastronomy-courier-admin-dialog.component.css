@@ -1,0 +1,46 @@
+:host { display:block; width:100%; min-width:0; max-width:100%; }
+.courier-dialog { box-sizing:border-box; width:100%; min-width:0; max-width:100%; color:#34243f; }
+.courier-dialog > header { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; padding-bottom:14px; border-bottom:1px solid #e6deed; }
+.courier-dialog > header > div { min-width:0; }
+.courier-dialog > header p { margin:0 0 4px; color:#72508e; font-size:.69rem; font-weight:900; letter-spacing:.1em; }
+.courier-dialog h2,.courier-dialog h3 { margin:0; color:#3c2459; }
+.courier-dialog h2 { overflow-wrap:anywhere; font-size:1.3rem; }
+.courier-dialog h3 { font-size:.93rem; }
+.courier-dialog__form { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) auto; align-items:start; gap:12px; padding:18px 0; }
+.courier-dialog__form > * { min-width:0; }
+.courier-dialog__form mat-form-field { width:100%; margin:0; }
+.courier-dialog__form-actions { display:flex; align-items:center; gap:4px; padding-top:7px; }
+.courier-dialog__form-actions button[mat-raised-button] { min-height:40px; white-space:nowrap; }
+.courier-dialog__directory { border-top:1px solid #e6deed; padding-top:14px; }
+.courier-dialog__directory > header { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+.courier-dialog__directory > header span { display:grid; place-items:center; min-width:24px; min-height:24px; border-radius:999px; background:#eee4f7; color:#4d2877; font-size:.78rem; font-weight:800; }
+.courier-dialog__state { margin:0; padding:20px 12px; border:1px dashed #d9cce5; border-radius:8px; color:#70677a; text-align:center; }
+.courier-dialog__list { display:grid; gap:7px; max-height:340px; overflow:auto; }
+.courier-dialog__list article { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:10px 12px; padding:11px 12px; border:1px solid #e6deed; border-radius:8px; background:#fff; }
+.courier-dialog__identity { display:grid; min-width:0; gap:3px; }
+.courier-dialog__list strong { overflow:hidden; color:#3c2459; text-overflow:ellipsis; white-space:nowrap; }
+.courier-dialog__list span { color:#70677a; font-size:.82rem; }
+.courier-dialog__badges { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:4px; }
+.courier-dialog__active,.courier-dialog__web { padding:3px 7px; border-radius:999px; background:#e8f6ee; color:#217148 !important; font-size:.66rem !important; font-weight:900; letter-spacing:.06em; white-space:nowrap; }
+.courier-dialog__web { background:#eee4f7; color:#72508e !important; }
+.courier-dialog__web--enabled { background:#e9e1ff; color:#543283 !important; }
+.courier-dialog__actions { display:flex; gap:2px; }
+.courier-dialog__actions button { min-height:34px; padding-inline:8px; }
+.courier-dialog__employee { grid-column:1/-1; display:flex; align-items:center; gap:8px; min-width:0; padding-top:2px; }
+.courier-dialog__employee > span { min-width:0; flex:1; }
+.courier-dialog__employee > span strong { white-space:normal; }
+.courier-dialog__employee mat-form-field { flex:1; min-width:0; margin:0; }
+.courier-dialog__employee button { min-height:34px; white-space:nowrap; }
+.courier-dialog { padding:16px; }
+.courier-dialog > header { padding-bottom:16px; }
+.courier-dialog__form { gap:14px; padding:18px 0; }
+.courier-dialog__form-actions { gap:10px; padding-top:5px; }
+.courier-dialog__directory { padding-top:18px; }
+.courier-dialog__list { gap:10px; }
+.courier-dialog__list article { gap:12px 14px; padding:14px 16px; }
+.courier-dialog__badges,.courier-dialog__actions { gap:8px; }
+.courier-dialog__actions button,.courier-dialog__employee button { min-height:36px; }
+.courier-dialog__employee { gap:12px; padding-top:6px; }
+.courier-dialog__employee mat-form-field { margin:0; }
+@media (max-width:620px) { .courier-dialog { padding:12px; }.courier-dialog__form { gap:10px; }.courier-dialog__list article { padding:14px 12px; }.courier-dialog__actions { gap:6px; } }
+@media (max-width:620px) { .courier-dialog { width:auto; }.courier-dialog__form { grid-template-columns:1fr; gap:0; }.courier-dialog__form-actions { padding-top:0; }.courier-dialog__form-actions button[mat-raised-button] { flex:1; }.courier-dialog__list { max-height:260px; }.courier-dialog__list article { grid-template-columns:minmax(0,1fr) auto; }.courier-dialog__actions { grid-column:1/-1; justify-content:flex-end; padding-top:2px; }.courier-dialog__employee { flex-wrap:wrap; }.courier-dialog__employee mat-form-field { flex-basis:100%; } }

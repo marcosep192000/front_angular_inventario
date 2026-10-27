@@ -1,0 +1,12 @@
+<section class="reservation-confirm" [class]="'reservation-confirm--' + data.tone">
+  <div class="reservation-confirm__icon"><mat-icon>{{ data.icon }}</mat-icon></div>
+  <h2 mat-dialog-title>{{ data.title }}</h2>
+  <mat-dialog-content>
+    <p>{{ data.message }}</p>
+    @if (data.detail) { <small>{{ data.detail }}</small> }
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" [disabled]="confirming" (click)="close()">Volver</button>
+    <button class="reservation-confirm__submit" mat-raised-button type="button" [disabled]="confirming" (click)="confirm()"><mat-icon>{{ data.icon }}</mat-icon>{{ confirming ? 'Procesando…' : data.confirmLabel }}</button>
+  </mat-dialog-actions>
+</section>

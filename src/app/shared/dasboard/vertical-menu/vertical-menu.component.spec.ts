@@ -33,6 +33,33 @@ describe('VerticalMenuComponent business profile visibility', () => {
 
   const salonVisible = () => fixture.nativeElement.textContent.includes('Salón');
   const kitchenVisible = () => fixture.nativeElement.textContent.includes('Cocina');
+  const gymVisible = () => fixture.nativeElement.textContent.includes('Gimnasio');
+
+  it('muestra Gimnasio sólo para ADMIN en FITNESS/GYM', () => {
+    company.obtenerEmpresa.and.returnValue(of({ businessType: 'FITNESS', businessSegment: 'GYM' } as any));
+    token.getAuthorities.and.returnValue(['ADMIN']);
+    fixture.detectChanges();
+
+    expect(gymVisible()).toBeTrue();
+  });
+
+  it('muestra Gimnasio para GYM_RECEPCION en FITNESS/GYM', () => {
+    company.obtenerEmpresa.and.returnValue(of({ businessType: 'FITNESS', businessSegment: 'GYM' } as any));
+    token.getAuthorities.and.returnValue(['ROLE_VENDEDOR']);
+    token.hasPermission.and.callFake(permission => permission === 'GYM_RECEPCION');
+    fixture.detectChanges();
+
+    expect(gymVisible()).toBeTrue();
+  });
+
+  it('oculta Gimnasio para VENDEDOR sin GYM_RECEPCION', () => {
+    company.obtenerEmpresa.and.returnValue(of({ businessType: 'FITNESS', businessSegment: 'GYM' } as any));
+    token.getAuthorities.and.returnValue(['ROLE_VENDEDOR']);
+    token.hasPermission.and.returnValue(false);
+    fixture.detectChanges();
+
+    expect(gymVisible()).toBeFalse();
+  });
 
   it('muestra Salón para GASTRONOMY con VENTAS_VER', () => {
     fixture.detectChanges();

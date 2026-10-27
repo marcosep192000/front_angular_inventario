@@ -1,114 +1,25 @@
 <section class="order-dialog">
   <header class="order-dialog__header">
-    <div>
-      <p class="order-dialog__eyebrow">COMANDA #{{ data.orderId }}</p>
-      <div class="order-dialog__title-row"><h2>{{ consumptionLabel }}</h2>@if (order) { <span class="order-dialog__status" [attr.data-status]="order.status">{{ order.status }}</span> }</div>
-      <p>Comanda #{{ data.orderId }}@if (order) { · {{ order.status }} }</p>
-      @if (order?.customerName || order?.customerPhone) {
-        <p class="order-dialog__customer">{{ order?.customerName }}@if (order?.customerName && order?.customerPhone) { · }{{ order?.customerPhone }}</p>
-      }
-      @if (order?.consumptionType === 'DELIVERY') {
-        <p class="order-dialog__customer">{{ order?.deliveryAddress }}@if (order?.deliveryCity) {, {{ order?.deliveryCity }} }@if (order?.deliveryReference) { · {{ order?.deliveryReference }} }</p>
-      }
-    </div>
-    <button mat-icon-button type="button" aria-label="Cerrar" (click)="close()" [disabled]="operating || checkoutInProgress || sendingToKitchen"><mat-icon>close</mat-icon></button>
+    <div class="order-dialog__identity"><p>COMANDA #{{ data.orderId }}</p><div><h2>{{ consumptionLabel }}</h2>@if (order) { <span>{{ order.status }}</span> }</div>@if (order?.customerName || order?.customerPhone) { <small>{{ order?.customerName }}@if (order?.customerName && order?.customerPhone) { · }{{ order?.customerPhone }}</small> } @else if (order?.consumptionType === 'DELIVERY') { <small>Cliente sin identificar</small> }</div>
+    <div>@if (canCancelEmpty) { <button mat-button color="warn" type="button" (click)="cancelEmpty()"><mat-icon>cancel</mat-icon>Cancelar comanda</button> }<button mat-icon-button type="button" aria-label="Cerrar" (click)="close()" [disabled]="operating || checkoutInProgress || sendingToKitchen"><mat-icon>close</mat-icon></button></div>
   </header>
 
-  @if (loading) {
-    <div class="order-dialog__state"><mat-spinner diameter="30"></mat-spinner></div>
-  } @else if (order) {
-    @if (isWebOrder) {
-      <p class="warning">Pedido recibido desde la tienda web. Sus productos e importes no pueden modificarse.</p>
-    } @else {
-    <section class="product-add">
-      <div class="product-add__search">
-        <mat-form-field appearance="outline">
-          <mat-label>Buscar producto</mat-label>
-          <input matInput [(ngModel)]="search" (keyup.enter)="searchProducts()" [disabled]="operating">
-        </mat-form-field>
-        <button mat-stroked-button color="primary" type="button" (click)="searchProducts()" [disabled]="searching || operating">
-          {{ searching ? 'Buscando…' : 'Buscar' }}
-        </button>
-      </div>
-      @if (products.length) {
-        <div class="product-results">
-          @for (product of products; track product.id) {
-            <button type="button" (click)="selectProduct(product)">{{ product.name }}</button>
-          }
-        </div>
-      }
-      @if (selectedProduct) {
-        <div class="selected-product">
-          <strong>{{ selectedProduct.name }}</strong>
-          <mat-form-field appearance="outline"><mat-label>Cantidad</mat-label><input matInput type="number" min="0.000001" step="any" [(ngModel)]="quantity" [disabled]="operating"></mat-form-field>
-          <mat-form-field appearance="outline"><mat-label>Observación</mat-label><input matInput [(ngModel)]="itemObservation" [disabled]="operating"></mat-form-field>
-          <button mat-raised-button color="primary" type="button" (click)="addItem()" [disabled]="operating || quantity <= 0">Agregar</button>
-        </div>
-      }
-    </section>
-    }
-
-    <section class="order-items">
-      <h3>Ítems</h3>
-      @if (!order.items.length) {
-        <p class="order-dialog__state">La comanda todavía no tiene ítems.</p>
-      } @else {
-        @for (item of order.items; track item.id) {
-          <article class="order-item" [class.order-item--cancelled]="item.cancelled">
-            <div class="order-item__main">
-              <div class="order-item__product"><span class="order-item__quantity">{{ item.quantity }}×</span><strong>{{ item.productName }}</strong></div>
-              @if (item.variantSnapshot) { <small>{{ item.variantSnapshot }}</small> }
-              @if (item.modifiers.length) { <div class="order-item__modifiers">@for (modifier of item.modifiers; track modifier.optionId) { <small class="order-item__modifier">+ {{ modifier.optionName }}</small> }</div> }
-              @if (item.observation) { <small class="order-item__observation">{{ item.observation }}</small> }
-              @if (item.cancelled) { <small>Cancelado: {{ item.cancellationReason }}</small> }
-            </div>
-            @if (editingItemId === item.id) {
-              <div class="order-item__editor">
-                <input type="number" min="0.000001" step="any" [(ngModel)]="editQuantity" [disabled]="operating">
-                <input [(ngModel)]="editObservation" placeholder="Observación" [disabled]="operating">
-                <button mat-button color="primary" type="button" (click)="saveEdit(item)" [disabled]="operating || editQuantity <= 0">Guardar</button>
-                <button mat-button type="button" (click)="cancelEdit()" [disabled]="operating">Cancelar</button>
-              </div>
-            } @else {
-              <div class="order-item__values">
-                <span>{{ item.quantity }} × {{ item.unitPrice | currency:'ARS':'symbol':'1.2-2' }}</span>
-                <strong>{{ item.subtotal | currency:'ARS':'symbol':'1.2-2' }}</strong>
-              </div>
-              @if (!item.cancelled && !isSentToKitchen(item)) {
-                <div class="order-item__actions">
-                  @if (!isWebOrder) { <button mat-button type="button" (click)="beginEdit(item)" [disabled]="operating">Editar</button> }
-                  <button mat-button color="warn" type="button" (click)="beginCancel(item.id)" [disabled]="operating">Cancelar</button>
-                </div>
-              } @else if (!item.cancelled && isSentToKitchen(item)) {
-                <span class="order-item__sent">Enviado a cocina</span>
-              }
-            }
-            @if (cancellingItemId === item.id) {
-              <div class="order-item__cancel"><input [(ngModel)]="cancellationReason" placeholder="Motivo de cancelación" [disabled]="operating"><button mat-button color="warn" type="button" (click)="confirmCancel(item.id)" [disabled]="operating || !cancellationReason.trim()">Confirmar cancelación</button><button mat-button type="button" (click)="cancelCancellation()" [disabled]="operating">Volver</button></div>
-            }
-          </article>
+  @if (loading) { <div class="order-dialog__state"><mat-spinner diameter="30"></mat-spinner></div> } @else if (order) {
+    <main class="order-dialog__content">
+      <section class="order-dialog__products" aria-label="Productos de la comanda">
+        @if (isWebOrder) { <p class="warning">Pedido recibido desde la tienda web. Sus productos e importes no pueden modificarse.</p> } @else {
+          <section class="product-add"><div class="product-add__search"><mat-form-field appearance="outline"><mat-label>Buscar producto</mat-label><input matInput [(ngModel)]="search" (keyup.enter)="searchProducts()" [disabled]="operating"></mat-form-field><button mat-stroked-button color="primary" type="button" (click)="searchProducts()" [disabled]="searching || operating">{{ searching ? 'Buscando…' : 'Buscar' }}</button></div>@if (products.length) { <div class="product-results">@for (product of products; track product.id) { <button type="button" (click)="selectProduct(product)">{{ product.name }}</button> }</div> } @if (selectedProduct) { <div class="selected-product"><strong>{{ selectedProduct.name }}</strong><mat-form-field appearance="outline"><mat-label>Cantidad</mat-label><input matInput type="number" min="0.000001" step="any" [(ngModel)]="quantity" [disabled]="operating"></mat-form-field><mat-form-field appearance="outline"><mat-label>Observación</mat-label><input matInput [(ngModel)]="itemObservation" [disabled]="operating"></mat-form-field><button mat-raised-button color="primary" type="button" (click)="addItem()" [disabled]="operating || quantity <= 0">Agregar</button></div> }</section>
         }
-      }
-    </section>
-    @if (canSendToKitchen) {
-      <section class="order-dialog__kitchen">
-        <button mat-stroked-button color="primary" type="button" (click)="sendToKitchen()" [disabled]="sendingToKitchen || operating">
-          @if (sendingToKitchen) { <mat-spinner diameter="18"></mat-spinner> } @else { <mat-icon>restaurant</mat-icon>ENVIAR A COCINA }
-        </button>
+        <section class="order-items"><header><h3>Productos</h3><span>{{ order.items.length }}</span></header>@if (!order.items.length) { <p class="order-dialog__empty">La comanda todavía no tiene productos.</p> } @else { @for (item of order.items; track item.id) { <article class="order-item" [class.order-item--cancelled]="item.cancelled"><div class="order-item__main"><div class="order-item__product"><span>{{ item.quantity }}×</span><strong>{{ item.productName }}</strong></div>@if (item.variantSnapshot) { <small>{{ item.variantSnapshot }}</small> } @if (item.modifiers.length) { <div class="order-item__modifiers">@for (modifier of item.modifiers; track modifier.optionId) { <small>+ {{ modifier.optionName }}</small> }</div> } @if (item.observation) { <small class="order-item__observation">{{ item.observation }}</small> } @if (item.cancelled) { <small>Cancelado: {{ item.cancellationReason }}</small> }</div>@if (editingItemId === item.id) { <div class="order-item__editor"><input type="number" min="0.000001" step="any" [(ngModel)]="editQuantity" [disabled]="operating"><input [(ngModel)]="editObservation" placeholder="Observación" [disabled]="operating"><button mat-button color="primary" type="button" (click)="saveEdit(item)" [disabled]="operating || editQuantity <= 0">Guardar</button><button mat-button type="button" (click)="cancelEdit()" [disabled]="operating">Cancelar</button></div> } @else { <div class="order-item__values"><span>{{ item.quantity }} × {{ item.unitPrice | currency:'ARS':'symbol':'1.2-2' }}</span><strong>{{ item.subtotal | currency:'ARS':'symbol':'1.2-2' }}</strong></div>@if (!item.cancelled && !isSentToKitchen(item)) { <div class="order-item__actions">@if (!isWebOrder) { <button mat-button type="button" (click)="beginEdit(item)" [disabled]="operating">Editar</button> }<button mat-button color="warn" type="button" (click)="beginCancel(item.id)" [disabled]="operating">Cancelar</button></div> } @else if (!item.cancelled) { <span class="order-item__sent">Enviado a cocina</span> } }@if (cancellingItemId === item.id) { <div class="order-item__cancel"><input [(ngModel)]="cancellationReason" placeholder="Motivo de cancelación" [disabled]="operating"><button mat-button color="warn" type="button" (click)="confirmCancel(item.id)" [disabled]="operating || !cancellationReason.trim()">Confirmar cancelación</button><button mat-button type="button" (click)="cancelCancellation()" [disabled]="operating">Volver</button></div> }</article> } }</section>
+        @if (canSendToKitchen) { <section class="order-dialog__kitchen"><button mat-stroked-button color="primary" type="button" (click)="sendToKitchen()" [disabled]="sendingToKitchen || operating">@if (sendingToKitchen) { <mat-spinner diameter="18"></mat-spinner> } @else { <mat-icon>restaurant</mat-icon> } ENVIAR A COCINA</button></section> }
       </section>
-    }
-    <footer class="order-dialog__total"><span>PRODUCTOS</span><strong>{{ order.total | currency:'ARS':'symbol':'1.2-2' }}</strong></footer>
-    @if ((order.deliveryFee ?? 0) > 0) {
-      <div class="order-dialog__delivery-fee"><span>ENVÍO</span><strong>{{ order.deliveryFee | currency:'ARS':'symbol':'1.2-2' }}</strong></div>
-    }
-    @if (canCheckout) {
-      <section class="order-dialog__checkout">
-        <mat-form-field appearance="outline"><mat-label>Comprobante</mat-label><mat-select [(ngModel)]="checkoutDocument" [disabled]="checkoutInProgress"><mat-option value="FACTURA_A">Factura A</mat-option><mat-option value="FACTURA_B">Factura B</mat-option><mat-option value="FACTURA_C">Factura C</mat-option></mat-select></mat-form-field>
-        <button mat-raised-button color="primary" type="button" (click)="checkout()" [disabled]="checkoutInProgress || operating"><mat-icon>payments</mat-icon>{{ checkoutInProgress ? 'Cobrando…' : 'COBRAR' }}</button>
-      </section>
-    }
-    @if (isCodDelivery) {
-      <p class="warning">Pedido contra entrega. El despacho, cobro y rendición se realizan desde Pedidos Online.</p>
-    }
+
+      <aside class="order-dialog__side">
+        <section class="order-summary"><h3>Resumen</h3><div><small>Modalidad</small><strong>{{ consumptionLabel }}</strong></div><div><small>Abierta</small><strong>{{ order.createdAt | date:'dd/MM HH:mm' }}</strong></div>@if (order.consumptionType === 'DELIVERY') { <div class="order-summary__address"><small>Entrega</small><strong>{{ order.deliveryAddress || 'Dirección pendiente' }}@if (order.deliveryCity) {, {{ order.deliveryCity }} }</strong>@if (order.deliveryReference) { <span>{{ order.deliveryReference }}</span> }</div> }</section>
+        @if (isLocalDelivery) { <section class="order-dispatch" aria-label="Despacho local"><header><div><p>DELIVERY LOCAL</p><h3>Despacho</h3></div><span>{{ deliveryStatusLabel(order.deliveryStatus) }}</span></header><div class="order-dispatch__states"><div><small>Cocina</small><strong>{{ deliveryReadyForDispatch ? 'Lista' : 'En preparación' }}</strong></div><div><small>Entrega</small><strong>{{ deliveryStatusLabel(order.deliveryStatus) }}</strong></div><div><small>Cobro</small><strong>{{ commercialStatusLabel() }}</strong></div><div><small>Confirmación</small><strong>{{ isOperationallyConfirmed ? 'Confirmado' : 'Pendiente' }}</strong></div><div><small>Cadete</small><strong>{{ order.courierName || 'Sin asignar' }}</strong></div></div>@if (canAssignCourier) { <div class="order-dispatch__courier"><mat-form-field appearance="outline"><mat-label>Cadete</mat-label><mat-select [(ngModel)]="selectedCourierId" [disabled]="deliveryOperationInProgress"><mat-option [value]="null">Seleccionar cadete</mat-option>@for (courier of couriers; track courier.id) { <mat-option [value]="courier.id">{{ courier.name }}@if (courier.phone) { · {{ courier.phone }} }</mat-option> }</mat-select></mat-form-field><button mat-stroked-button color="primary" type="button" (click)="assignDeliveryCourier()" [disabled]="deliveryOperationInProgress || !selectedCourierId">Asignar</button></div> }<div class="order-dispatch__actions">@if (canConfirmOperationally) { <button mat-stroked-button color="primary" type="button" (click)="confirmDeliveryOperationally()" [disabled]="deliveryOperationInProgress">{{ deliveryOperationInProgress ? 'Actualizando…' : 'Confirmar pedido' }}</button> }@if (canMarkOutForDelivery) { <button mat-raised-button color="primary" type="button" (click)="changeLocalDeliveryStatus('OUT_FOR_DELIVERY')" [disabled]="deliveryStatusUpdating">{{ deliveryStatusUpdating ? 'Actualizando…' : 'Marcar en camino' }}</button> } @else if (canMarkDelivered) { <button mat-raised-button color="primary" type="button" (click)="changeLocalDeliveryStatus('DELIVERED')" [disabled]="deliveryStatusUpdating">{{ deliveryStatusUpdating ? 'Actualizando…' : 'Marcar entregado' }}</button> } @else if (order.deliveryStatus === 'DELIVERED') { <span class="order-dispatch__complete">Entrega finalizada</span> } @else if (!deliveryReadyForDispatch) { <small class="order-dispatch__hint">Esperando que Cocina deje todos los ítems listos.</small> } @else if (!isOperationallyConfirmed) { <small class="order-dispatch__hint">Confirmá el pedido para habilitar el despacho.</small> } @else if (!order.courierId) { <small class="order-dispatch__hint">Asigná un cadete para habilitar el despacho.</small> }</div></section> }
+        @if (isCodDelivery) { <p class="warning">Pedido contra entrega. El despacho, cobro y rendición se realizan desde Pedidos Online.</p> }
+      </aside>
+    </main>
+    <footer class="order-dialog__footer"><div class="order-dialog__totals"><span>Productos <strong>{{ order.total | currency:'ARS':'symbol':'1.2-2' }}</strong></span>@if ((order.deliveryFee ?? 0) > 0) { <span>Envío <strong>{{ order.deliveryFee | currency:'ARS':'symbol':'1.2-2' }}</strong></span> }<b>Total <strong>{{ (order.total + (order.deliveryFee ?? 0)) | currency:'ARS':'symbol':'1.2-2' }}</strong></b></div>@if (canCheckout) { <section class="order-dialog__checkout"><mat-form-field appearance="outline"><mat-label>Comprobante</mat-label><mat-select [(ngModel)]="checkoutDocument" [disabled]="checkoutInProgress"><mat-option value="FACTURA_A">Factura A</mat-option><mat-option value="FACTURA_B">Factura B</mat-option><mat-option value="FACTURA_C">Factura C</mat-option></mat-select></mat-form-field><button mat-raised-button color="primary" type="button" (click)="checkout()" [disabled]="checkoutInProgress || operating"><mat-icon>payments</mat-icon>{{ checkoutInProgress ? 'Cobrando…' : 'Cobrar' }}</button></section> }</footer>
   }
 </section>

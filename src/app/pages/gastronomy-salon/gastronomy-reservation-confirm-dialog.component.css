@@ -1,0 +1,9 @@
+.reservation-confirm { min-width: min(390px, 84vw); padding: 24px; text-align: center; }
+.reservation-confirm__icon { display: grid; width: 52px; height: 52px; margin: 0 auto 11px; place-items: center; border-radius: 15px; color: #fff; background: linear-gradient(135deg, #68419d, #926bc8); }
+.reservation-confirm__icon mat-icon { width: 28px; height: 28px; font-size: 28px; }
+.reservation-confirm h2 { margin: 0; padding: 0; color: #392452; font-size: 21px; }
+.reservation-confirm mat-dialog-content { padding: 12px 0 4px; color: #675f72; line-height: 1.45; }
+.reservation-confirm p { margin: 0; }.reservation-confirm small { display: block; margin-top: 10px; color: #776d80; font-size: 12px; }
+.reservation-confirm mat-dialog-actions { gap: 8px; margin: 12px -8px -8px; }.reservation-confirm__submit { color: #fff; background: #593484; }.reservation-confirm__submit mat-icon { width: 18px; height: 18px; margin-right: 4px; font-size: 18px; }
+.reservation-confirm--danger .reservation-confirm__icon { background: linear-gradient(135deg, #a23f4a, #c96770); }.reservation-confirm--danger .reservation-confirm__submit { background: #a23f4a; }
+.reservation-confirm--warning .reservation-confirm__icon { background: linear-gradient(135deg, #9a6b1d, #c39138); }.reservation-confirm--warning .reservation-confirm__submit { background: #9a6b1d; }

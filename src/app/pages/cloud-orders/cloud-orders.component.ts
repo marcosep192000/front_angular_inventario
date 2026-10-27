@@ -32,11 +32,10 @@ import { AdministracionService } from '../../services/administracion.service';
 import { GastronomyOrderDialogComponent } from '../gastronomy-salon/gastronomy-order-dialog.component';
 import { CloudOrderNotificationService } from '../../services/cloud-order-notification.service';
 import { GastronomyService } from '../../services/gastronomy.service';
-import { EmpleadoService } from '../../services/empleado.service';
-import { Empleado } from '../../interfaces/empleado';
-import { DeliveryCashSettlementView, GastronomyCheckoutDocument, GastronomyOrderResponse } from '../../interfaces/gastronomy';
+import { DeliveryCashSettlementView, GastronomyCheckoutDocument, GastronomyCourier, GastronomyOrderResponse } from '../../interfaces/gastronomy';
 import { TokenService } from '../../services/token.service';
 import { ClientService } from '../../services/client.service';
+import { ImptimirTicketComponent } from '../crud-sale/imprimir-ticket/imptimir-ticket/imptimir-ticket.component';
 export function formatVariantAttributes(attributes?: string): string {
   if (!attributes) return '';
   try {
@@ -101,7 +100,7 @@ export class CloudOrdersComponent implements OnInit {
   medioPago = 'EFECTIVO';
   tipoDocumento = 'FACTURA_B';
   codTipoDocumento: GastronomyCheckoutDocument = 'FACTURA_B';
-  codCouriers: Empleado[] = [];
+  codCouriers: GastronomyCourier[] = [];
   codCourierId?: number;
   codSettlement?: DeliveryCashSettlementView;
   codSettlementKnown = false;
@@ -129,7 +128,6 @@ export class CloudOrdersComponent implements OnInit {
     private dialog: MatDialog,
     private notifications: CloudOrderNotificationService,
     private gastronomy: GastronomyService,
-    private empleados: EmpleadoService,
     private tokenService: TokenService,
     private clientService: ClientService,
   ) {}
@@ -151,6 +149,13 @@ export class CloudOrdersComponent implements OnInit {
   printOrder() {
     const o = this.selected;
     if (!o) return;
+    if (!o.ticketId) { this.toast.warning('El pedido todavía no posee un Ticket para imprimir.'); return; }
+    this.dialog.open(ImptimirTicketComponent, {
+      width: '560px', maxWidth: '96vw', disableClose: true,
+      data: { tipo: 'VENTA', id: o.ticketId },
+    });
+    return;
+    /*
     const esc = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
     const money = (value: number | null | undefined) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(Number(value || 0));
     const delivery = o.fulfillmentType === 'DELIVERY'
@@ -161,6 +166,7 @@ export class CloudOrdersComponent implements OnInit {
     if (!win) { this.toast.error('El navegador bloqueó la ventana de impresión.'); return; }
     win.document.write(`<!doctype html><html><head><title>Pedido ${esc(o.cloudOrderNumber)}</title><style>@page{size:A4;margin:18mm}body{font:14px Arial;color:#1f2937}h1{margin:0;font-size:22px}h2{font-size:13px;border-bottom:1px solid #bbb;padding-bottom:5px;margin-top:22px}p{line-height:1.55}table{width:100%;border-collapse:collapse}th,td{padding:9px 4px;border-bottom:1px solid #ddd;text-align:left}th:last-child,td:last-child{text-align:right}.total{font-size:18px;font-weight:bold;text-align:right;margin-top:15px}</style></head><body><h1>INVENTARIO PIXELS</h1><p>PEDIDO ONLINE<br><b>Pedido:</b> ${esc(o.cloudOrderNumber)}<br><b>Fecha:</b> ${new Date(o.cloudCreatedAt).toLocaleString('es-AR')}</p><h2>CLIENTE</h2><p>${esc(o.customerName)}<br>${esc(o.customerPhone)}${o.customerDocument ? `<br>${esc(o.customerDocument)}` : ''}</p><h2>MODALIDAD</h2>${delivery}<h2>PRODUCTOS</h2><table><thead><tr><th>Descripción</th><th>Unitario</th><th>Subtotal</th></tr></thead><tbody>${items}</tbody></table><h2>TOTALES</h2><p>Subtotal: ${money(o.subtotal)}<br>Costo de envío: ${money(o.shippingCost)}</p><p class="total">TOTAL: ${money(o.total)}</p><script>window.onload=()=>window.print()<\/script></body></html>`);
     win.document.close();
+    */
   }
   ngOnInit() {
     this.load();
@@ -254,6 +260,7 @@ export class CloudOrdersComponent implements OnInit {
         else if (!sameOrder) this.clientId = undefined;
         this.resetCodState(sameOrder);
         if (this.isCodDelivery(o)) this.initializeCod(o, requestVersion);
+        else if (this.isPrepaidDelivery(o)) this.loadCodCouriers(o, requestVersion);
         this.variantOptions = {};
         o.items
           .filter((i) => i.variantSelectionRequired)
@@ -316,6 +323,11 @@ export class CloudOrdersComponent implements OnInit {
   }
   requiresClient() {
     return this.selected?.paymentMethod === 'CURRENT_ACCOUNT';
+  }
+  isApprovedMercadoPago(order: CloudOrderDetail | undefined = this.selected) {
+    return !!order && order.paymentMethod === 'MERCADO_PAGO' && order.paymentStatus === 'APPROVED'
+      && !!order.externalPaymentId && order.paymentCurrency === 'ARS'
+      && order.paidAmount === order.total;
   }
   canConvert() {
     return (
@@ -421,6 +433,8 @@ export class CloudOrdersComponent implements OnInit {
         medioPago:
           this.selected.paymentMethod === 'CURRENT_ACCOUNT'
             ? 'CUENTA_CORRIENTE'
+            : this.isApprovedMercadoPago(this.selected)
+              ? 'MERCADO_PAGO'
             : this.medioPago,
         tipoDocumento: this.tipoDocumento,
       })
@@ -437,6 +451,30 @@ export class CloudOrdersComponent implements OnInit {
   }
   isCodDelivery(order: CloudOrderDetail | undefined = this.selected): boolean {
     return !!order && this.isGastronomy() && order.fulfillmentType === 'DELIVERY' && order.paymentMethod === 'PAY_AT_STORE';
+  }
+  isPrepaidDelivery(order: CloudOrderDetail | undefined = this.selected): boolean {
+    return !!order && this.isGastronomy() && order.fulfillmentType === 'DELIVERY' && this.isApprovedMercadoPago(order);
+  }
+  deliveryStatus(order: CloudOrderDetail): string | undefined {
+    return order.logisticsStatus || order.status;
+  }
+  dispatchPrepaidDelivery(): void {
+    const order = this.selected;
+    if (!order || !this.isPrepaidDelivery(order) || this.deliveryStatus(order) !== 'READY' || !this.codCourierId || this.codDispatching) return;
+    this.codDispatching = true;
+    this.gastronomy.dispatchPrepaidDelivery(order.id, this.codCourierId).subscribe({
+      next: () => { this.codDispatching = false; this.toast.success('Pedido enviado a reparto.'); this.load(); this.open(order.id); },
+      error: e => { this.codDispatching = false; this.toast.error(e?.error?.message || 'No se pudo enviar el pedido a reparto.'); },
+    });
+  }
+  confirmPrepaidDelivery(): void {
+    const order = this.selected;
+    if (!order || !this.isPrepaidDelivery(order) || this.deliveryStatus(order) !== 'OUT_FOR_DELIVERY' || this.codCollecting) return;
+    this.codCollecting = true;
+    this.gastronomy.confirmPrepaidDelivery(order.id).subscribe({
+      next: () => { this.codCollecting = false; this.toast.success('Entrega confirmada.'); this.load(); this.open(order.id); },
+      error: e => { this.codCollecting = false; this.toast.error(e?.error?.message || 'No se pudo confirmar la entrega.'); },
+    });
   }
   hasConventionalCodTicket(order: CloudOrderDetail | undefined = this.selected): boolean {
     return this.isCodDelivery(order)
@@ -515,7 +553,7 @@ export class CloudOrdersComponent implements OnInit {
     const cloudOrderId = order.id;
     this.codDispatching = true;
     this.gastronomy.dispatchDeliveryCash(cloudOrderId, {
-      courierEmployeeId: this.codCourierId!,
+      courierId: this.codCourierId!,
       tipoDocumento: this.codTipoDocumento,
       clientId: this.clientId!,
     }).subscribe({
@@ -618,10 +656,10 @@ export class CloudOrdersComponent implements OnInit {
     });
   }
   private loadCodCouriers(order: CloudOrderDetail, requestVersion: number) {
-    this.empleados.getAll().subscribe({
-      next: (employees) => {
+    this.gastronomy.couriers().subscribe({
+      next: (couriers) => {
         if (!this.isCurrentSelection(order.id, requestVersion)) return;
-        this.codCouriers = employees.filter((employee) => this.isActiveCourier(employee));
+        this.codCouriers = couriers.filter((courier) => courier.webEnabled === true);
         if (!this.codCouriers.some((courier) => courier.id === this.codCourierId)) {
           this.codCourierId = this.codCouriers.length === 1 ? this.codCouriers[0].id : undefined;
         }
@@ -630,9 +668,6 @@ export class CloudOrdersComponent implements OnInit {
         if (this.isCurrentSelection(order.id, requestVersion)) this.toast.error('No se pudieron cargar los cadetes activos.');
       },
     });
-  }
-  private isActiveCourier(employee: Empleado): boolean {
-    return employee.activo === true && (employee.puesto || '').trim().toLocaleLowerCase('es-AR').includes('cadete');
   }
   private resolveCodDefaultClient(order: CloudOrderDetail, requestVersion: number) {
     if (order.localClientId || this.clientId || this.codDefaultClient || this.codDefaultClientLoading) return;

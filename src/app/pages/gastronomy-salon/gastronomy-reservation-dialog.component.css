@@ -1,0 +1,7 @@
+.reservation-dialog__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; min-width: min(560px, 80vw); padding-top: 5px; }
+.reservation-dialog__observation { grid-column: 1 / -1; }
+.reservation-dialog__checking, .reservation-dialog__availability { margin: 0 0 10px; font-size: 13px; font-weight: 700; }
+.reservation-dialog__checking { color: #655d6d; }
+.reservation-dialog__availability--available { color: #226638; }
+.reservation-dialog__availability--unavailable { color: #a1322b; }
+@media (max-width: 560px) { .reservation-dialog__grid { grid-template-columns: 1fr; min-width: 0; } }

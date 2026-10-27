@@ -1,5 +1,5 @@
 import { Component, OnInit, inject } from '@angular/core';
-import { AsyncPipe, DecimalPipe } from '@angular/common';
+import { AsyncPipe, DecimalPipe, NgIf } from '@angular/common';
 import { Router, RouterOutlet, NavigationEnd } from '@angular/router';
 import { BreakpointObserver } from '@angular/cdk/layout';
 
@@ -20,6 +20,8 @@ import { UiRefreshService } from '../../../services/ui-refresh.service';
 import { LicenseBannerComponent } from '../../license-banner/license-banner.component';
 import { CloudOrderNotificationService } from '../../../services/cloud-order-notification.service';
 import { CloudOrderAlertMode } from '../../../services/cloud-order-notification.service';
+import { SpinnerComponent } from '../../spinner/spinner.component';
+import { SpinnerService } from '../../../services/spinner.service';
 
 @Component({
     selector: 'app-navigation',
@@ -28,6 +30,7 @@ import { CloudOrderAlertMode } from '../../../services/cloud-order-notification.
     styleUrl: './navigation.component.css',
     imports: [
         AsyncPipe,
+        NgIf,
         DecimalPipe,
         RouterOutlet,
         MatToolbarModule,
@@ -36,10 +39,12 @@ import { CloudOrderAlertMode } from '../../../services/cloud-order-notification.
         MatTooltipModule,
         VerticalMenuComponent,
         IconComponent
-        ,LicenseBannerComponent
+        ,LicenseBannerComponent,
+        SpinnerComponent
     ]
 })
 export class NavigationComponent implements OnInit {
+    readonly spinnerLoading = inject(SpinnerService).isLoading;
 
     private breakpointObserver = inject(BreakpointObserver);
 

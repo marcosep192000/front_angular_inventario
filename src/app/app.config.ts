@@ -7,6 +7,7 @@ import { provideToastr } from 'ngx-toastr';
 import { authInterceptor } from './auth/interceptor/auth.interceptor';
 import { spinnerInterceptor } from './auth/interceptor/spinner.interceptor';
 import { licenseInterceptor } from './auth/interceptor/license.interceptor';
+import { waiterInterceptor } from './auth/interceptor/waiter.interceptor';
 
 
 export const appConfig: ApplicationConfig = {
@@ -15,8 +16,10 @@ export const appConfig: ApplicationConfig = {
     provideAnimationsAsync(),
     provideHttpClient(
     withFetch(),
-    withInterceptors([authInterceptor, licenseInterceptor, spinnerInterceptor])
+    withInterceptors([waiterInterceptor, authInterceptor, licenseInterceptor, spinnerInterceptor])
   ),
-    provideToastr(), 
+    // Evita repetir el mismo aviso cuando interceptor y componente reciben
+    // la misma respuesta; los componentes siguen controlando el contenido.
+    provideToastr({ preventDuplicates: true }), 
   ]
 };

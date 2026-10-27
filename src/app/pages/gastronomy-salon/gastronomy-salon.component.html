@@ -4,6 +4,7 @@
     <div class="salon-header__actions">
       <button mat-stroked-button color="primary" type="button" (click)="openCounterOrder('PICKUP')"><mat-icon>shopping_bag</mat-icon>Retiro</button>
       <button mat-stroked-button color="primary" type="button" (click)="openCounterOrder('DELIVERY')"><mat-icon>delivery_dining</mat-icon>Delivery</button>
+      <button mat-stroked-button color="primary" type="button" (click)="openCourierAdministration()"><mat-icon>two_wheeler</mat-icon>Cadetes</button>
       <button mat-stroked-button color="primary" type="button" (click)="openTableAdministration()"><mat-icon>settings</mat-icon>Administrar mesas</button>
       <button mat-stroked-button type="button" (click)="load()"><mat-icon>refresh</mat-icon>Actualizar</button>
     </div>
@@ -13,6 +14,56 @@
     <div class="salon-summary__item salon-summary__item--free"><mat-icon>event_seat</mat-icon><span>Libres</span><strong>{{ freeTables }}</strong></div>
     <div class="salon-summary__item salon-summary__item--occupied"><mat-icon>receipt_long</mat-icon><span>Ocupadas</span><strong>{{ occupiedTables }}</strong></div>
   </section>
+  <section class="reservations">
+    <header class="reservations__header">
+      <div><p>AGENDA INTERNA</p><h2>Reservas</h2></div>
+      <div class="reservations__actions">
+        <label>Fecha <input type="date" [value]="reservationDate" (change)="changeReservationDate($any($event.target).value)"></label>
+        <button mat-stroked-button type="button" (click)="loadReservations()"><mat-icon>refresh</mat-icon>Actualizar</button>
+        <button mat-raised-button color="primary" type="button" (click)="openReservation()"><mat-icon>add</mat-icon>Nueva reserva</button>
+      </div>
+    </header>
+    @if (reservationHistoryCount) {
+      <button class="reservations__history-toggle" mat-button type="button" (click)="toggleReservationHistory()"><mat-icon>history</mat-icon>{{ showReservationHistory ? 'Ocultar historial' : 'Mostrar historial (' + reservationHistoryCount + ')' }}</button>
+    }
+    @if (reservationsLoading) {
+      <p class="reservations__state">Cargando reservas…</p>
+    } @else if (!visibleReservations.length) {
+      <p class="reservations__state">{{ showReservationHistory ? 'No hay reservas para esta fecha.' : 'No hay reservas pendientes o confirmadas para esta fecha.' }}</p>
+    } @else {
+      <div class="reservations__list">
+        @for (reservation of visibleReservations; track reservation.id) {
+          <article class="reservation-card" [class.reservation-card--cancelled]="reservation.status === 'CANCELLED' || reservation.status === 'NO_SHOW'">
+            <div class="reservation-card__time"><mat-icon>schedule</mat-icon><div><strong>{{ reservation.startsAt | date:'HH:mm' }}</strong><span>hasta {{ reservation.endsAt | date:'HH:mm' }}</span></div></div>
+            <div class="reservation-card__detail"><strong>{{ reservation.customerName }}</strong><div class="reservation-card__meta"><span><mat-icon>group</mat-icon>{{ reservation.partySize }} personas</span><span><mat-icon>table_restaurant</mat-icon>{{ reservation.tableName }}</span></div>@if (reservation.customerPhone) { <small><mat-icon>phone</mat-icon>{{ reservation.customerPhone }}</small> } @if (reservation.observation) { <small class="reservation-card__observation"><mat-icon>notes</mat-icon>{{ reservation.observation }}</small> }</div>
+            <span class="reservation-status" [class.reservation-status--confirmed]="reservation.status === 'CONFIRMED'" [class.reservation-status--closed]="reservation.status === 'CANCELLED' || reservation.status === 'NO_SHOW'">{{ reservationStatusLabel(reservation.status) }}</span>
+            <div class="reservation-card__actions">
+              @if (canEditReservation(reservation)) { <button mat-icon-button type="button" aria-label="Editar reserva" title="Editar" [disabled]="isUpdatingReservation(reservation.id)" (click)="openReservation(reservation)"><mat-icon>edit</mat-icon></button> }
+              @if (canConfirmReservation(reservation)) { <button class="reservation-card__confirm" mat-button color="primary" type="button" [disabled]="isUpdatingReservation(reservation.id)" (click)="confirmReservation(reservation)"><mat-icon>check_circle</mat-icon>Confirmar</button> }
+              @if (canSeatReservation(reservation)) { <button class="reservation-card__seat" mat-raised-button color="primary" type="button" [disabled]="isUpdatingReservation(reservation.id)" (click)="seatReservation(reservation)"><mat-icon>chair</mat-icon>Sentar cliente</button> }
+              @if (canCancelReservation(reservation)) { <button class="reservation-card__cancel" mat-button type="button" [disabled]="isUpdatingReservation(reservation.id)" (click)="cancelReservation(reservation)"><mat-icon>cancel</mat-icon>Cancelar</button><button class="reservation-card__absence" mat-button type="button" [disabled]="isUpdatingReservation(reservation.id)" (click)="noShowReservation(reservation)"><mat-icon>person_off</mat-icon>Ausencia</button> }
+            </div>
+          </article>
+        }
+      </div>
+    }
+  </section>
+  @if (billRequests.length) {
+    <section class="bill-requests">
+      <header class="bill-requests__header"><div><p>SOLICITUDES DE CUENTA</p><h2>Pendientes de resolver</h2></div><span>{{ billRequests.length }}</span></header>
+      <div class="bill-requests__grid">
+        @for (request of billRequests; track request.id) {
+          <article class="bill-request-card">
+            <div><strong>{{ request.tableName || 'Comanda sin mesa' }}</strong><span>Comanda #{{ request.orderId }}</span></div>
+            <span>Mozo: {{ request.waiterName || ('#' + request.waiterId) }}</span>
+            <b>{{ request.currentTotal | currency:'ARS':'symbol':'1.2-2' }}</b>
+            <small>Solicitada: {{ request.requestedAt | date:'dd/MM HH:mm' }}</small>
+            <button mat-raised-button color="primary" type="button" [disabled]="isResolving(request.id)" (click)="resolveBillRequest(request)">{{ isResolving(request.id) ? 'Resolviendo…' : 'Resolver' }}</button>
+          </article>
+        }
+      </div>
+    </section>
+  }
   @if (loading) {
     <p class="salon-state">Cargando mesas…</p>
   } @else if (!tables.length) {
@@ -21,20 +72,21 @@
     <div class="table-grid">
       @for (table of tables; track table.id) {
         <article class="table-card" [class.table-card--occupied]="table.occupied" [class.table-card--clickable]="!table.occupied" role="button" tabindex="0" (click)="selectTable(table)" (keydown.enter)="selectTable(table)">
-          <div class="table-card__heading"><mat-icon>{{ table.occupied ? 'table_restaurant' : 'event_seat' }}</mat-icon><div><span class="table-card__eyebrow">MESA</span><h2>{{ table.name }}</h2></div></div>
-          <span class="status-badge" [class.status-badge--occupied]="table.occupied">{{ table.occupied ? 'OCUPADA' : 'LIBRE' }}</span>
+          <div class="table-card__topline"><div class="table-card__heading"><mat-icon>{{ table.occupied ? 'table_restaurant' : 'event_seat' }}</mat-icon><div><span class="table-card__eyebrow">MESA</span><h2>{{ table.name }}</h2></div></div>
+          <span class="status-badge" [class.status-badge--occupied]="table.occupied">{{ table.occupied ? 'OCUPADA' : 'LIBRE' }}</span></div>
           @if (table.occupied) {
+            @if (occupationLabel(table); as occupation) { <span class="table-card__occupation"><mat-icon>schedule</mat-icon>{{ occupation }}</span> }
             <div class="table-card__order"><span>Comanda #{{ table.orderId ?? '—' }}</span><small>Total</small><strong>@if (table.orderTotal !== null) { {{ table.orderTotal | currency:'ARS':'symbol':'1.2-2' }} } @else { — }</strong></div>
           } @else { <span class="table-card__open">ABRIR COMANDA</span> }
         </article>
       }
     </div>
   }
-  @if (counterOrders.length) {
+  @if (activeCounterOrders.length) {
     <section class="counter-orders">
       <header class="counter-orders__header"><div><p>OPERACIÓN ACTIVA</p><h2>Pedidos activos</h2></div><span>{{ counterOrders.length }}</span></header>
       <div class="counter-orders__grid">
-        @for (order of counterOrders; track order.id) {
+        @for (order of activeCounterOrders; track order.id) {
           <button class="counter-order" [class.counter-order--web]="order.origin === 'WEB'" type="button" (click)="openOrder(order.id)">
             <div class="counter-order__badges">
               <span class="counter-order__origin" [class.counter-order__origin--web]="order.origin === 'WEB'">{{ order.origin === 'WEB' ? 'WEB' : 'LOCAL' }}</span>

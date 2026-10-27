@@ -16,6 +16,7 @@ export interface UsuarioEmpresa {
   empresaId: number;
   fotoUrl?: string | null;
   permissions?: string[];
+  waiterPinEnabled?: boolean;
 }
 export interface UsuarioEmpresaRequest {
   nombre: string;

@@ -50,9 +50,6 @@
         </div></mat-option
       ></mat-autocomplete
     >
-    <div class="loading" *ngIf="loading">
-      <mat-spinner diameter="34"></mat-spinner><span>Cargando clientes…</span>
-    </div>
     <div class="empty" *ngIf="!loading && !error && !filtered.length">
       <mat-icon>person_off</mat-icon><strong>No encontramos clientes</strong
       ><span>Probá con otro nombre, apellido o documento.</span>

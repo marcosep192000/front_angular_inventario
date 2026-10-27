@@ -334,6 +334,8 @@ mat-dialog-actions button {
   font-size: 0.73rem;
   font-weight: 500;
 }
+.precio-modo { display:inline-flex; align-items:center; margin-left:.45rem; padding:.18rem .5rem; border-radius:999px; color:#65469a; background:#e9e0f8; font-size:.65rem; letter-spacing:.05em; vertical-align:middle; }
+.precio-modo.manual-mode { color:#7a4b18; background:#f8e7cb; }
 .precio-venta-titulo > mat-icon {
   padding: 7px;
   border-radius: 9px;
@@ -344,13 +346,30 @@ mat-dialog-actions button {
 }
 .precio-venta-acciones {
   display: flex;
-  justify-content: flex-end;
-  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: stretch;
+  gap: 8px;
+  margin-top: 8px;
 }
-.precio-venta-acciones button {
+.precio-venta-acciones button.precio-accion {
+  flex: 1 1 145px;
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #d8cbed;
+  border-radius: 9px;
   color: #57369b;
-  font-size: 0.78rem;
+  background: #fff;
+  font-size: 0.8rem;
+  transition: background .15s ease, border-color .15s ease, box-shadow .15s ease;
 }
+.precio-venta-acciones button.precio-accion:hover { background:#f2ecfc; border-color:#a994d3; }
+.precio-venta-acciones button.precio-accion:focus-visible { outline:3px solid rgba(105,64,165,.28); outline-offset:2px; }
+.precio-venta-acciones button.precio-accion.active { background:#6940a5; border-color:#6940a5; color:#fff; box-shadow:0 4px 10px rgba(105,64,165,.2); }
+.precio-venta-acciones button.precio-accion:disabled { opacity:.55; cursor:not-allowed; box-shadow:none; }
+.precio-venta-acciones button.precio-accion mat-icon { flex:0 0 auto; }
+@media (max-width: 520px) { .precio-venta-acciones button.precio-accion { flex-basis:100%; } }
 .precio-venta-acciones mat-icon {
   margin-right: 4px;
   font-size: 17px;

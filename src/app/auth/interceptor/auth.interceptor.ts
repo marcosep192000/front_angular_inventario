@@ -14,13 +14,14 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const esApiPropia = req.url.startsWith(environments.baseURL);
   const esAcceso = /\/acceso(?:\/|$)|\/login(?:\/|$)|\/auth(?:\/|$)/i.test(req.url);
   const esLicencia = /\/license(?:\/|$)/i.test(req.url);
+  const esSesionIndependiente = /\/gastronomy\/waiter\//i.test(req.url);
   if (esApiPropia && esLicencia) {
     const token = tokenService.getToken();
     return token && tokenService.isTokenValid()
       ? next(req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }))
       : next(req);
   }
-  if (!esApiPropia || esAcceso) return next(req);
+  if (!esApiPropia || esAcceso || esSesionIndependiente) return next(req);
 
   const refrescar = (): Observable<ResponseAcceso> => {
     if (!refreshRequest$) {
@@ -37,8 +38,13 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   if (!tokenService.isTokenValid()) {
     return refrescar().pipe(
+      catchError(error => {
+        // Un 403 no invalida la sesión: puede ser una restricción de permisos/licencia.
+        // Sólo el rechazo explícito del refresh (401) implica credenciales inválidas.
+        if (error?.status === 401) tokenService.logOut();
+        return throwError(() => error);
+      }),
       switchMap(() => enviarConToken()),
-      catchError(error => { tokenService.logOut(); return throwError(() => error); }),
     );
   }
 
@@ -46,8 +52,11 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     catchError((error: HttpErrorResponse) => {
       if (error.status !== 401) return throwError(() => error);
       return refrescar().pipe(
+        catchError(refreshError => {
+          if (refreshError?.status === 401) tokenService.logOut();
+          return throwError(() => refreshError);
+        }),
         switchMap(() => enviarConToken()),
-        catchError(refreshError => { tokenService.logOut(); return throwError(() => refreshError); }),
       );
     }),
   );

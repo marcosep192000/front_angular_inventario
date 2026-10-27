@@ -60,8 +60,8 @@ export class LoginComponent {
         if (data.accessToken) {
           this.tokenService.setSession(data);
           this.licenseService.obtenerEstado(true).subscribe({
-            next: license => this.route.navigateByUrl(LICENSE_USABLE.includes(license.status) ? this.tokenService.getDefaultRoute() : '/activacion'),
-            error: () => this.route.navigate(['/activacion'], { queryParams: { connectionError: 1 } }),
+            next: license => this.navigateAfterLogin(LICENSE_USABLE.includes(license.status) ? this.tokenService.getDefaultRoute() : '/activacion'),
+            error: () => this.navigateAfterLogin('/activacion', { connectionError: 1 }),
           });
         } else {
           this.isLoading = false;
@@ -73,6 +73,26 @@ export class LoginComponent {
         console.error(error);
         alert('Error al iniciar sesión. Intente nuevamente.');
       },
+    });
+  }
+
+  private navigateAfterLogin(destination: string, queryParams?: Record<string, number>): void {
+    if (destination === '/login') {
+      this.isLoading = false;
+      alert('Tu usuario no tiene una ruta autorizada. Contactá a un administrador.');
+      return;
+    }
+    const navigation = queryParams
+      ? this.route.navigate([destination], { queryParams })
+      : this.route.navigateByUrl(destination);
+    navigation.then(navigated => {
+      if (!navigated || this.route.url === '/login') {
+        this.isLoading = false;
+        alert('No se pudo abrir la sección autorizada.');
+      }
+    }).catch(() => {
+      this.isLoading = false;
+      alert('No se pudo abrir la sección autorizada.');
     });
   }
 

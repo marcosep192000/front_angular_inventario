@@ -52,6 +52,7 @@ import { ProviderProductImportDialogComponent } from '../provider-product-import
   styleUrl: './list-product.component.css',
 })
 export class ListProductComponent implements OnInit {
+  loading = false;
   // busqueda
   searchTerm = '';
   private searchSubject = new Subject<string>();
@@ -119,13 +120,16 @@ export class ListProductComponent implements OnInit {
   // 📦 CARGA CON PAGINACIÓN BACKEND
   // ============================
   getProducts(page: number = 0, size: number = 10, search: string = ''): void {
+    this.loading = true;
     this.productService.getProducts(page, size, search).subscribe({
       next: (res) => {
         this.dataSource.data = res.content;
         this.totalElements = res.totalElements;
         this.pageIndex = page;
+        this.loading = false;
       },
       error: (err) => {
+        this.loading = false;
         console.error('Error al cargar productos', err);
       },
     });

@@ -1,3 +1,20 @@
+<div *ngIf="mostrarBorradorProveedor" class="draft-card" role="alert">
+  <div class="draft-card__icon" aria-hidden="true">↗</div>
+  <div class="draft-card__body">
+    <span class="draft-card__eyebrow">Factura de proveedor</span>
+    <h2>Hay un borrador pendiente</h2>
+    <p class="draft-card__summary">Tu trabajo quedó guardado y está listo para continuar.</p>
+    <div class="draft-card__meta" *ngIf="datosProveedor?.providerName || productos.length">
+      <span *ngIf="datosProveedor?.providerName"><strong>Proveedor:</strong> {{ datosProveedor.providerName }}</span>
+      <span *ngIf="productos.length"><strong>{{ productos.length }}</strong> {{ productos.length === 1 ? 'producto cargado' : 'productos cargados' }}</span>
+    </div>
+    <div class="draft-card__actions">
+      <button type="button" class="draft-card__continue" (click)="continuarBorrador()">CONTINUAR FACTURA</button>
+      <button type="button" class="draft-card__discard" (click)="descartarBorrador()">DESCARTAR</button>
+    </div>
+  </div>
+</div>
+<div [hidden]="mostrarBorradorProveedor">
 @defer {
 
   <app-form-factura-datos-proveedor
@@ -30,6 +47,8 @@
   </p>
 
 }
+
+</div>
 
 
 @if (showFormSubtotal) {

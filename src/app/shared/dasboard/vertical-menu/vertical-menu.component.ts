@@ -8,6 +8,8 @@ import { IconComponent } from "../icon/icon.component";
 import { TokenService } from '../../../services/token.service';
 import { AdministracionService } from '../../../services/administracion.service';
 import { UiRefreshService } from '../../../services/ui-refresh.service';
+import { LicenseService } from '../../../services/license.service';
+import { LICENSE_USABLE } from '../../../interfaces/license';
 
 @Component({
     selector: 'app-vertical-menu',
@@ -33,10 +35,13 @@ export class VerticalMenuComponent implements OnInit {
     activeMenu: string | null = null;
     logoSrc: string | null = null;
     businessType: string | null = null;
+    businessSegment: string | null = null;
+    licenseUsable = false;
 
     constructor(
         private tokenService: TokenService,
         private administracionService: AdministracionService,
+        private licenseService: LicenseService,
         private uiRefresh: UiRefreshService
     ) { }
 
@@ -49,6 +54,7 @@ export class VerticalMenuComponent implements OnInit {
         console.log('Roles:', this.roles);
         this.cargarLogo();
         this.cargarPerfilEmpresa();
+        this.licenseService.obtenerEstado().subscribe({ next: s => this.licenseUsable = LICENSE_USABLE.includes(s.status), error: () => this.licenseUsable = false });
         this.uiRefresh.logoActualizado$.subscribe(() => this.cargarLogo());
 
     }
@@ -91,13 +97,17 @@ export class VerticalMenuComponent implements OnInit {
 
     private cargarPerfilEmpresa(): void {
         this.administracionService.obtenerEmpresa().subscribe({
-            next: empresa => this.businessType = empresa.businessType ?? null,
-            error: () => this.businessType = null
+            next: empresa => { this.businessType = empresa.businessType ?? null; this.businessSegment = empresa.businessSegment ?? null; },
+            error: () => { this.businessType = null; this.businessSegment = null; }
         });
     }
 
     get esAdmin(): boolean {
         return this.roles?.some((rol: string) => rol === 'ADMIN' || rol === 'ROLE_ADMIN');
+    }
+
+    get puedeOperarGym(): boolean {
+        return this.esAdmin || this.tokenService.hasPermission('GYM_RECEPCION');
     }
 
     puede(permission: string): boolean {
@@ -106,6 +116,11 @@ export class VerticalMenuComponent implements OnInit {
 
     get esGastronomia(): boolean {
         return this.businessType === 'GASTRONOMY';
+    }
+
+    get esGym(): boolean {
+        return this.licenseUsable && this.businessType === 'FITNESS' && this.businessSegment === 'GYM'
+            && (this.esAdmin || this.tokenService.hasPermission('GYM_RECEPCION') || this.tokenService.hasPermission('GYM_INSTRUCTOR'));
     }
 
 }

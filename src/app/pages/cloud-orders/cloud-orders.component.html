@@ -176,6 +176,14 @@
             <strong>Estado de entrega</strong
             ><span>{{ label(o.logisticsStatus || o.status) }}</span>
           </section>
+          <section class="cod-dispatch" *ngIf="isPrepaidDelivery(o)">
+            <p class="success">Pagado online con Mercado Pago.</p>
+            <ng-container *ngIf="deliveryStatus(o) === 'READY'">
+              <mat-form-field appearance="outline"><mat-label>Cadete</mat-label><mat-select [(ngModel)]="codCourierId" [disabled]="codDispatching"><mat-option *ngFor="let courier of codCouriers" [value]="courier.id">{{ courier.name }}</mat-option></mat-select></mat-form-field>
+              <button mat-raised-button color="primary" (click)="dispatchPrepaidDelivery()" [disabled]="!codCourierId || codDispatching">Enviar a reparto</button>
+            </ng-container>
+            <button mat-raised-button color="primary" *ngIf="deliveryStatus(o) === 'OUT_FOR_DELIVERY'" (click)="confirmPrepaidDelivery()" [disabled]="codCollecting">Confirmar entrega</button>
+          </section>
           <ng-template #pickup
             ><p><strong>Retiro en el local</strong></p>
             <section
@@ -341,7 +349,7 @@
                 <mat-form-field appearance="outline">
                   <mat-label>Cadete</mat-label>
                   <mat-select [(ngModel)]="codCourierId" [disabled]="codDispatching">
-                    <mat-option *ngFor="let courier of codCouriers" [value]="courier.id">{{ courier.nombre }} {{ courier.apellido }}</mat-option>
+                    <mat-option *ngFor="let courier of codCouriers" [value]="courier.id">{{ courier.name }}</mat-option>
                   </mat-select>
                 </mat-form-field>
                 <mat-form-field appearance="outline">
@@ -363,6 +371,7 @@
           </ng-template>
         </section>
         <div *ngIf="o.status === 'ACCEPTED' && !isGastronomy()" class="conversion">
+          <p *ngIf="isApprovedMercadoPago(o)" class="success">Pagado online con Mercado Pago.</p>
           <mat-form-field appearance="outline"
             ><mat-label>Comprobante</mat-label
             ><mat-select [(ngModel)]="tipoDocumento"
@@ -372,7 +381,7 @@
             ></mat-form-field
           ><mat-form-field
             appearance="outline"
-            *ngIf="o.paymentMethod !== 'CURRENT_ACCOUNT'"
+            *ngIf="o.paymentMethod !== 'CURRENT_ACCOUNT' && !isApprovedMercadoPago(o)"
             ><mat-label>Medio de pago real</mat-label
             ><mat-select [(ngModel)]="medioPago"
               ><mat-option

@@ -11,7 +11,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { Router } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 
-import { GastronomyCheckoutDocument, GastronomyGroup, GastronomyOrderItem, GastronomyOrderItemRequest, GastronomyOrderResponse } from '../../interfaces/gastronomy';
+import { GastronomyCheckoutDocument, GastronomyCourier, GastronomyDeliveryStatus, GastronomyGroup, GastronomyOrderItem, GastronomyOrderItemRequest, GastronomyOrderResponse } from '../../interfaces/gastronomy';
 import { PagoTicketRequest } from '../../interfaces/pago-ticket';
 import { Client } from '../../interfaces/Client';
 import { ProductItemSale } from '../../interfaces/ProductItemSale';
@@ -20,7 +20,9 @@ import { CtaCteService } from '../../services/cta-cte.service';
 import { GastronomyService } from '../../services/gastronomy.service';
 import { ProductService } from '../../services/product.service';
 import { TotalSaleComponent } from '../crud-sale/total-sale/total-sale.component';
+import { ImptimirTicketComponent } from '../crud-sale/imprimir-ticket/imptimir-ticket/imptimir-ticket.component';
 import { GastronomyItemOptionsDialogComponent, GastronomyItemOptionsDialogResult } from './gastronomy-item-options-dialog.component';
+import { GastronomyCancelEmptyDialogComponent } from './gastronomy-cancel-empty-dialog.component';
 
 export interface GastronomyOrderDialogData {
   orderId: number;
@@ -50,6 +52,10 @@ export class GastronomyOrderDialogComponent implements OnInit {
   cancellationReason = '';
   checkoutInProgress = false;
   sendingToKitchen = false;
+  deliveryStatusUpdating = false;
+  deliveryOperationInProgress = false;
+  couriers: GastronomyCourier[] = [];
+  selectedCourierId: number | null = null;
   checkoutDocument: GastronomyCheckoutDocument = 'FACTURA_C';
 
   constructor(
@@ -75,6 +81,8 @@ export class GastronomyOrderDialogComponent implements OnInit {
   get canCheckout(): boolean {
     return !this.isCodDelivery && (this.order?.status === 'OPEN' || this.order?.status === 'READY');
   }
+  get canCancelEmpty(): boolean { return !!this.order && this.order.status === 'OPEN' && !this.order.items.some(item => !item.cancelled) && !this.operating; }
+  cancelEmpty(): void { if (!this.canCancelEmpty || !this.order) return; const order=this.order; this.dialog.open(GastronomyCancelEmptyDialogComponent,{width:'440px',maxWidth:'94vw',data:{orderId:order.id,tableName:order.tableName}}).afterClosed().subscribe((reason:string|undefined)=>{if(!reason||this.operating)return;this.operating=true;this.gastronomyService.cancelEmptyOrder(order.id,{reason}).subscribe({next:()=>{this.toastr.success('Comanda cancelada y mesa liberada.');this.dialogRef.close({cancelEmptySuccess:true,orderId:order.id});},error:error=>{this.operating=false;this.toastr.error(this.message(error,'No se pudo cancelar la comanda.'));this.loadOrder();}});}); }
 
   get isCodDelivery(): boolean {
     return this.order?.origin === 'WEB' && this.order?.consumptionType === 'DELIVERY' && this.order?.cloudPaymentMethod === 'PAY_AT_STORE';
@@ -82,6 +90,69 @@ export class GastronomyOrderDialogComponent implements OnInit {
 
   get isWebOrder(): boolean {
     return this.order?.origin === 'WEB';
+  }
+
+  get isLocalDelivery(): boolean {
+    return this.order?.consumptionType === 'DELIVERY' && !this.isWebOrder;
+  }
+
+  get deliveryReadyForDispatch(): boolean {
+    const active = this.order?.items.filter(item => !item.cancelled) ?? [];
+    return active.length > 0 && active.every(item => item.preparationStatus === 'READY' || !!item.deliveredAt);
+  }
+
+  get isOperationallyConfirmed(): boolean { return !!this.order?.operationallyConfirmedAt; }
+  get canConfirmOperationally(): boolean { return this.isLocalDelivery && !this.isOperationallyConfirmed && this.deliveryReadyForDispatch; }
+  get canAssignCourier(): boolean { return this.isLocalDelivery && this.order?.deliveryStatus === 'PENDING'; }
+
+  get canMarkOutForDelivery(): boolean {
+    return this.isLocalDelivery && this.order?.deliveryStatus === 'PENDING' && this.isOperationallyConfirmed && !!this.order.courierId && this.deliveryReadyForDispatch;
+  }
+
+  get canMarkDelivered(): boolean {
+    return this.isLocalDelivery && this.order?.deliveryStatus === 'OUT_FOR_DELIVERY';
+  }
+
+  deliveryStatusLabel(status: GastronomyDeliveryStatus | null | undefined): string {
+    return status === 'OUT_FOR_DELIVERY' ? 'EN CAMINO' : status === 'DELIVERED' ? 'ENTREGADO' : 'PENDIENTE';
+  }
+
+  commercialStatusLabel(): string {
+    return this.order?.status === 'CLOSED' ? 'COBRADO' : 'PENDIENTE DE COBRO';
+  }
+
+  changeLocalDeliveryStatus(status: GastronomyDeliveryStatus): void {
+    if (!this.order || this.deliveryOperationInProgress || (status === 'OUT_FOR_DELIVERY' && !this.canMarkOutForDelivery) || (status === 'DELIVERED' && !this.canMarkDelivered)) return;
+    this.deliveryStatusUpdating = this.deliveryOperationInProgress = true;
+    this.gastronomyService.changeLocalDeliveryStatus(this.order.id, status).subscribe({
+      next: () => {
+        this.toastr.success(status === 'OUT_FOR_DELIVERY' ? 'Pedido marcado en camino.' : 'Entrega confirmada.');
+        this.loadOrder();
+        this.deliveryStatusUpdating = this.deliveryOperationInProgress = false;
+      },
+      error: error => {
+        this.deliveryStatusUpdating = this.deliveryOperationInProgress = false;
+        this.toastr.error(this.message(error, 'No se pudo actualizar el estado de entrega.'));
+      },
+    });
+  }
+
+  confirmDeliveryOperationally(): void {
+    if (!this.order || this.deliveryOperationInProgress || !this.canConfirmOperationally) return;
+    this.deliveryOperationInProgress = true;
+    this.gastronomyService.confirmDeliveryOperationally(this.order.id).subscribe({
+      next: () => { this.toastr.success('Pedido confirmado para despacho.'); this.deliveryOperationInProgress = false; this.loadOrder(); },
+      error: error => { this.deliveryOperationInProgress = false; this.toastr.error(this.message(error, 'No se pudo confirmar el pedido.')); },
+    });
+  }
+
+  assignDeliveryCourier(): void {
+    if (!this.order || !this.selectedCourierId || this.deliveryOperationInProgress || !this.canAssignCourier) return;
+    this.deliveryOperationInProgress = true;
+    this.gastronomyService.assignDeliveryCourier(this.order.id, this.selectedCourierId).subscribe({
+      next: () => { this.toastr.success('Cadete asignado.'); this.deliveryOperationInProgress = false; this.loadOrder(); },
+      error: error => { this.deliveryOperationInProgress = false; this.toastr.error(this.message(error, 'No se pudo asignar el cadete.')); },
+    });
   }
 
   get canSendToKitchen(): boolean {
@@ -128,11 +199,18 @@ export class GastronomyOrderDialogComponent implements OnInit {
   loadOrder(): void {
     this.loading = true;
     this.gastronomyService.getOrder(this.data.orderId).subscribe({
-      next: order => { this.order = order; this.loading = false; },
+      next: order => { this.order = order; this.selectedCourierId = order.courierId ?? null; this.loading = false; if (this.isLocalDelivery) this.loadCouriers(); },
       error: error => {
         this.loading = false;
         this.toastr.error(this.message(error, 'No se pudo cargar la comanda.'));
       },
+    });
+  }
+
+  private loadCouriers(): void {
+    this.gastronomyService.couriers().subscribe({
+      next: couriers => this.couriers = couriers,
+      error: () => this.couriers = [],
     });
   }
 
@@ -299,9 +377,13 @@ export class GastronomyOrderDialogComponent implements OnInit {
       modoFacturacion: 'INTERNA',
       sendPendingToKitchen,
     }).subscribe({
-      next: () => {
+      next: response => {
         this.toastr.success('Mesa cobrada correctamente');
         this.dialogRef.close({ checkoutSuccess: true, orderId: this.order?.id });
+        this.dialog.open(ImptimirTicketComponent, {
+          width: '560px', maxWidth: '96vw', disableClose: true,
+          data: { tipo: 'VENTA', id: response.ticketId },
+        });
         if (sendPendingToKitchen) this.router.navigate(['/dashboard/gastronomy/kitchen']);
       },
       error: error => {

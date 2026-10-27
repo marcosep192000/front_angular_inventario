@@ -1,3 +1,7 @@
+<div *ngIf="mostrarBorradorVenta" class="sale-draft-card" role="alert">
+  <div><span class="sale-draft-eyebrow">Factura de venta</span><h2>Hay un borrador pendiente</h2><p>Tu trabajo quedó guardado para esta empresa y usuario.</p></div>
+  <div class="sale-draft-actions"><button type="button" class="sale-draft-continue" (click)="continuarFacturaBorrador()">CONTINUAR FACTURA</button><button type="button" class="sale-draft-discard" (click)="descartarFacturaBorrador()">DESCARTAR BORRADOR</button></div>
+</div>
 <div class="ventas-container compact-layout">
   <!-- ============================================================
        HEADER

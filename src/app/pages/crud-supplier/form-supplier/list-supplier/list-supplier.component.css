@@ -41,7 +41,9 @@
 ========================================================= */
 
 .toolbar {
-  display: flex;
+  display: grid;
+  place-items: center;
+  align-content: center;
 
   justify-content: space-between;
 
@@ -293,7 +295,8 @@
 ========================================================= */
 
 .loading {
-  min-height: 200px;
+  height: 210px;
+  min-height: 0;
 
   display: flex;
 

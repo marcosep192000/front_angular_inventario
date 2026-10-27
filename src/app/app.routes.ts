@@ -27,9 +27,14 @@ import { GastronomySalonComponent } from './pages/gastronomy-salon/gastronomy-sa
 import { GastronomyKitchenComponent } from './pages/gastronomy-kitchen/gastronomy-kitchen.component';
 import { GastronomyWaiterComponent } from './pages/gastronomy-waiter/gastronomy-waiter.component';
 import { gastronomyBusinessGuard } from './auth/guard/gastronomy-business.guard';
+import { gymBusinessGuard } from './auth/guard/gym-business.guard';
+import { waiterGuard } from './auth/guard/waiter.guard';
+import { WaiterLoginComponent } from './pages/gastronomy-waiter/waiter-login.component';
+import { WaitersComponent } from './pages/administracion/waiters/waiters.component';
 
 export const routes: Routes = [
-  { path: 'mozo', component: GastronomyWaiterComponent, canActivate: [authGuard, licenseGuard, permissionGuard, gastronomyBusinessGuard], data: { permission: 'VENTAS_VER', allowAdmin: true } },
+  { path: 'mozo/login', component: WaiterLoginComponent },
+  { path: 'mozo', component: GastronomyWaiterComponent, canActivate: [waiterGuard] },
   { path: 'login', component: LoginComponent },
   { path: 'registro', component: RegistroComponent },
   { path: 'activacion', component: LicenseComponent },
@@ -47,6 +52,11 @@ export const routes: Routes = [
       { path: 'new-sale', component: NewSaleComponent, canActivate: [permissionGuard], data: { permission: 'VENTAS_CREAR' } },
       { path: 'gastronomy/salon', component: GastronomySalonComponent, canActivate: [permissionGuard], data: { permission: 'VENTAS_VER' } },
       { path: 'gastronomy/kitchen', component: GastronomyKitchenComponent, canActivate: [permissionGuard], data: { permission: 'VENTAS_VER' } },
+      { path: 'gym/classes', loadComponent: () => import('./pages/gym-classes/gym-classes.component').then(m => m.GymClassesComponent), canActivate: [gymBusinessGuard] },
+      { path: 'gym/reception', loadComponent: () => import('./pages/gym-reception/gym-reception.component').then(m => m.GymReceptionComponent), canActivate: [gymBusinessGuard] },
+      { path: 'gym/members/:clientId', loadComponent: () => import('./pages/gym-member/gym-member.component').then(m => m.GymMemberComponent), canActivate: [gymBusinessGuard] },
+      { path: 'gym/plans', loadComponent: () => import('./pages/gym-plans/gym-plans.component').then(m => m.GymPlansComponent), canActivate: [gymBusinessGuard] },
+      { path: 'gym/expirations', loadComponent: () => import('./pages/gym-expirations/gym-expirations.component').then(m => m.GymExpirationsComponent), canActivate: [gymBusinessGuard] },
       { path: 'cloud-orders', loadComponent: () => import('./pages/cloud-orders/cloud-orders.component').then(m => m.CloudOrdersComponent), canActivate: [permissionGuard], data: { permission: 'VENTAS_VER' } },
       { path: 'cloud-store', loadComponent: () => import('./pages/cloud-store/cloud-store.component').then(m => m.CloudStoreComponent), canActivate: [permissionGuard], data: { permission: 'EMPRESA_CONFIGURAR', allowAdmin: true } },
       { path: 'supplier-list', component: ListSupplierComponent, canActivate: [permissionGuard], data: { permission: 'PROVEEDORES_VER' } },
@@ -61,6 +71,7 @@ export const routes: Routes = [
       ,{ path:'administracion/permisos', component: PermisosComponent, canActivate: [permissionGuard], data: { permission: 'PERMISOS_GESTIONAR' } }
       ,{ path:'administracion/licencia', component: LicenseInfoComponent, canActivate: [permissionGuard], data: { permission: 'EMPRESA_CONFIGURAR' } }
       ,{ path:'administracion/arca', component: ArcaConfigurationComponent, canActivate: [permissionGuard], data: { permission: 'ARCA_CONFIGURAR' } }
+      ,{ path:'administracion/mozos', component: WaitersComponent, canActivate: [permissionGuard, gastronomyBusinessGuard], data: { permission: 'USUARIOS_GESTIONAR', allowAdmin: true } }
       ,{ path:'empleados', component: EmpleadosComponent, canActivate: [permissionGuard], data: { permission: 'EMPLEADOS_GESTIONAR' } }
       ,{ path:'reportes', component: ReportesComponent, canActivate: [permissionGuard], data: { permission: 'REPORTES_VER', allowAdmin: true } }
       ,{ path:'reportes/proveedores', loadComponent: () => import('./modules/reportes/supplier-reports.component').then(m => m.SupplierReportsComponent), canActivate: [permissionGuard], data: { permission: 'REPORTES_VER', allowAdmin: true } }

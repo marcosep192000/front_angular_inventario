@@ -155,13 +155,6 @@
     </div>
   </div>
 
-  <div class="menu-item" routerLink="cloud-store" *ngIf="esAdmin">
-    <div class="menu-title">
-      <app-icon [iconSrc]="'assets/icons/store1.png'" [size]="'28px'"></app-icon>
-      @if(!collapsed){<span>Tienda Online</span>}
-    </div>
-  </div>
-
   <div class="menu-item" routerLink="gastronomy/salon" *ngIf="esGastronomia && puede('VENTAS_VER')">
     <div class="menu-title">
       <mat-icon>table_restaurant</mat-icon>
@@ -173,6 +166,20 @@
     <div class="menu-title">
       <mat-icon>restaurant</mat-icon>
       @if(!collapsed){<span>Cocina</span>}
+    </div>
+  </div>
+
+  <div class="menu-item" routerLink="gym/reception" *ngIf="esGym && puedeOperarGym">
+    <div class="menu-title">
+      <mat-icon>fitness_center</mat-icon>
+      @if(!collapsed){<span>Gimnasio</span>}
+    </div>
+  </div>
+
+  <div class="menu-item" routerLink="gym/classes" *ngIf="esGym && puede('GYM_INSTRUCTOR')">
+    <div class="menu-title">
+      <mat-icon>event</mat-icon>
+      @if(!collapsed){<span>Mis clases</span>}
     </div>
   </div>
 
@@ -233,7 +240,7 @@
 
   </div>
 
-  @if (puede('EMPRESA_CONFIGURAR') || puede('PERMISOS_GESTIONAR') || puede('ARCA_CONFIGURAR')) {
+  @if (puede('EMPRESA_CONFIGURAR') || puede('PERMISOS_GESTIONAR') || puede('USUARIOS_GESTIONAR') || puede('ARCA_CONFIGURAR')) {
   <div class="menu-item">
     <div class="menu-title" (click)="toggleMenu('administracion')">
       <app-icon [iconSrc]="'assets/icons/settings_accessibility_24dp_FFF_FILL1_wght400_GRAD0_opsz24.png'" [size]="'28px'"></app-icon>
@@ -246,9 +253,17 @@
         <app-icon [iconSrc]="'assets/icons/settings_accessibility_24dp_FFF_FILL1_wght400_GRAD0_opsz24.png'" [size]="'22px'"></app-icon>
         Configuración
       </div>
+      <div class="submenu-item" routerLink="cloud-store" *ngIf="esAdmin">
+        <app-icon [iconSrc]="'assets/icons/store1.png'" [size]="'22px'"></app-icon>
+        Tienda Online
+      </div>
       <div class="submenu-item" routerLink="administracion/permisos" *ngIf="puede('PERMISOS_GESTIONAR')">
         <app-icon [iconSrc]="'assets/icons/group_person.png'" [size]="'22px'"></app-icon>
         Permisos de usuarios
+      </div>
+      <div class="submenu-item" routerLink="administracion/mozos" *ngIf="esGastronomia && puede('USUARIOS_GESTIONAR')">
+        <app-icon [iconSrc]="'assets/icons/group_person.png'" [size]="'22px'"></app-icon>
+        Mozos
       </div>
       <div class="submenu-item" routerLink="administracion/licencia" *ngIf="puede('EMPRESA_CONFIGURAR')">
         <app-icon [iconSrc]="'assets/icons/settings_accessibility_24dp_FFF_FILL1_wght400_GRAD0_opsz24.png'" [size]="'22px'"></app-icon>

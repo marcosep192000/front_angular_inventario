@@ -54,6 +54,7 @@ import {
 import {
   Subscription,
 } from 'rxjs';
+import { TokenService } from '../../../../services/token.service';
 
 
 // ============================================================
@@ -193,7 +194,11 @@ export class FormFacturaDatosProveedorComponent
 
     private supplierService: SupplierService,
 
+    private tokenService: TokenService,
+
   ) {}
+
+  private destroyed = false;
 
 
   // ==========================================================
@@ -280,6 +285,8 @@ export class FormFacturaDatosProveedorComponent
 
   private cargarProveedores(): void {
 
+    if (!this.tokenService.isTokenValid()) return;
+
     this.supplierService
       .getAllSuppliers()
       .subscribe({
@@ -296,6 +303,7 @@ export class FormFacturaDatosProveedorComponent
             error
           );
 
+          if (this.destroyed || !this.tokenService.isTokenValid()) return;
           this.toastr.error(
             'No se pudieron cargar los proveedores.'
           );
@@ -309,6 +317,8 @@ export class FormFacturaDatosProveedorComponent
   // ==========================================================
 
   private cargarFormasPago(): void {
+
+    if (!this.tokenService.isTokenValid()) return;
 
     this.supplierService
       .getPayMethod()
@@ -327,6 +337,7 @@ export class FormFacturaDatosProveedorComponent
             error
           );
 
+          if (this.destroyed || !this.tokenService.isTokenValid()) return;
           this.toastr.error(
             'No se pudieron cargar las formas de pago.'
           );
@@ -572,6 +583,7 @@ export class FormFacturaDatosProveedorComponent
 
   ngOnDestroy(): void {
 
+    this.destroyed = true;
     this.subscription?.unsubscribe();
   }
 }

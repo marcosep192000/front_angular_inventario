@@ -1,0 +1,36 @@
+<section class="courier-dialog">
+  <header>
+    <div><p>GASTRONOMÍA · DELIVERY</p><h2>Administrar cadetes</h2></div>
+    <button mat-icon-button type="button" aria-label="Cerrar" (click)="close()"><mat-icon>close</mat-icon></button>
+  </header>
+  <form (ngSubmit)="save()" class="courier-dialog__form" aria-label="Datos del cadete">
+    <mat-form-field appearance="outline"><mat-label>Nombre</mat-label><input matInput name="name" [(ngModel)]="name" [disabled]="saving" required></mat-form-field>
+    <mat-form-field appearance="outline"><mat-label>Teléfono</mat-label><input matInput name="phone" [(ngModel)]="phone" [disabled]="saving"></mat-form-field>
+    <div class="courier-dialog__form-actions"><button mat-raised-button color="primary" type="submit" [disabled]="saving || !name.trim()">{{ saving ? 'Guardando…' : (editing ? 'Guardar cambios' : 'Agregar cadete') }}</button>@if (editing) { <button mat-button type="button" (click)="cancelEdit()" [disabled]="saving">Cancelar</button> }</div>
+  </form>
+  <section class="courier-dialog__directory">
+    <header><h3>Cadetes activos</h3><span>{{ couriers.length }}</span></header>
+    @if (loading) {
+      <p class="courier-dialog__state">Cargando cadetes…</p>
+    } @else if (!couriers.length) {
+      <p class="courier-dialog__state">Todavía no hay cadetes activos.</p>
+    } @else {
+      <div class="courier-dialog__list">
+        @for (courier of couriers; track courier.id) {
+          <article>
+            <div class="courier-dialog__identity"><strong>{{ courier.name }}</strong><span>{{ courier.phone || 'Sin teléfono registrado' }}</span></div>
+            <div class="courier-dialog__badges"><span class="courier-dialog__active">ACTIVO</span><span class="courier-dialog__web" [class.courier-dialog__web--enabled]="courier.webEnabled">{{ courier.webEnabled ? 'HABILITADO WEB' : 'LOCAL' }}</span></div>
+            <div class="courier-dialog__actions"><button mat-button type="button" (click)="beginEdit(courier)" [disabled]="saving">Editar</button><button mat-button color="warn" type="button" (click)="deactivate(courier)" [disabled]="saving">Desactivar</button></div>
+            <div class="courier-dialog__employee">
+              @if (courier.employeeId) {
+                <span>Empleado vinculado: <strong>{{ courier.employeeName }}</strong></span><button mat-button type="button" (click)="unlinkEmployee(courier)" [disabled]="saving">Desvincular</button>
+              } @else {
+                <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Vincular empleado</mat-label><mat-select [name]="'employee-' + courier.id" [(ngModel)]="employeeSelection[courier.id]" [disabled]="saving"><mat-option [value]="null">Seleccionar empleado</mat-option>@for (employee of employees; track employee.id) { <mat-option [value]="employee.id">{{ employeeLabel(employee) }}</mat-option>}</mat-select></mat-form-field><button mat-stroked-button color="primary" type="button" (click)="linkEmployee(courier)" [disabled]="saving || !employeeSelection[courier.id]">Vincular</button>
+              }
+            </div>
+          </article>
+        }
+      </div>
+    }
+  </section>
+</section>

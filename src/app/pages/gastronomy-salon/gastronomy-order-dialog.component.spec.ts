@@ -7,6 +7,7 @@ import { ClientService } from '../../services/client.service';
 import { CtaCteService } from '../../services/cta-cte.service';
 import { GastronomyOrderDialogComponent } from './gastronomy-order-dialog.component';
 import { TotalSaleComponent } from '../crud-sale/total-sale/total-sale.component';
+import { ImptimirTicketComponent } from '../crud-sale/imprimir-ticket/imptimir-ticket/imptimir-ticket.component';
 import { Router } from '@angular/router';
 
 describe('GastronomyOrderDialogComponent', () => {
@@ -26,8 +27,9 @@ describe('GastronomyOrderDialogComponent', () => {
 
   beforeEach(() => {
     spyOn(window, 'confirm').and.returnValue(false);
-    api = jasmine.createSpyObj<GastronomyService>('GastronomyService', ['getOrder', 'checkoutOrder', 'addOrderItem', 'updateOrderItem', 'cancelOrderItem', 'sendToKitchen', 'groups']);
+    api = jasmine.createSpyObj<GastronomyService>('GastronomyService', ['getOrder', 'checkoutOrder', 'addOrderItem', 'updateOrderItem', 'cancelOrderItem', 'cancelEmptyOrder', 'sendToKitchen', 'groups', 'couriers', 'confirmDeliveryOperationally', 'assignDeliveryCourier', 'changeLocalDeliveryStatus']);
     api.groups.and.returnValue(of([]));
+    api.couriers.and.returnValue(of([]));
     products = jasmine.createSpyObj<ProductService>('ProductService', ['searchForSale']);
     clients = jasmine.createSpyObj<ClientService>('ClientService', ['obtenerClientePorId']);
     accounts = jasmine.createSpyObj<CtaCteService>('CtaCteService', ['obtenerHistorialCuenta']);
@@ -57,6 +59,37 @@ describe('GastronomyOrderDialogComponent', () => {
     expect(component.consumptionLabel).toBe('DELIVERY');
     expect(component.order.total).toBe(2500);
     expect(component.order.deliveryFee).toBe(500);
+  });
+
+  it('habilita el despacho local únicamente con cocina lista, confirmación y cadete', () => {
+    component.order = { ...order, consumptionType: 'DELIVERY', origin: 'LOCAL', deliveryStatus: 'PENDING', tableId: null, tableName: null, courierId: 9, courierName: 'Mica', operationallyConfirmedAt: '2026-10-13T12:00:00Z', items: [{ ...order.items[0], preparationStatus: 'READY' }] };
+    expect(component.isLocalDelivery).toBeTrue();
+    expect(component.canMarkOutForDelivery).toBeTrue();
+    component.order = { ...component.order, courierId: null };
+    expect(component.canMarkOutForDelivery).toBeFalse();
+  });
+
+  it('confirma y asigna cadete sólo para delivery local y refresca el detalle', () => {
+    const local = { ...order, consumptionType: 'DELIVERY' as const, origin: 'LOCAL' as const, deliveryStatus: 'PENDING' as const, tableId: null, tableName: null, items: [{ ...order.items[0], preparationStatus: 'READY' as const }] };
+    api.getOrder.and.returnValue(of(local));
+    api.confirmDeliveryOperationally.and.returnValue(of(void 0));
+    api.assignDeliveryCourier.and.returnValue(of(void 0));
+    component.order = local;
+    component.confirmDeliveryOperationally();
+    expect(api.confirmDeliveryOperationally).toHaveBeenCalledWith(45);
+    component.order = { ...local, operationallyConfirmedAt: '2026-10-13T12:00:00Z' };
+    component.selectedCourierId = 7;
+    component.assignDeliveryCourier();
+    expect(api.assignDeliveryCourier).toHaveBeenCalledWith(45, 7);
+  });
+
+  it('does not apply local delivery actions to WEB orders', () => {
+    component.order = { ...order, consumptionType: 'DELIVERY', origin: 'WEB', deliveryStatus: 'PENDING', items: [{ ...order.items[0], preparationStatus: 'READY' }] };
+    component.confirmDeliveryOperationally();
+    component.selectedCourierId = 2;
+    component.assignDeliveryCourier();
+    expect(api.confirmDeliveryOperationally).not.toHaveBeenCalled();
+    expect(api.assignDeliveryCourier).not.toHaveBeenCalled();
   });
 
   it('agrega el producto con el request real y refresca el detalle', () => {
@@ -139,6 +172,19 @@ describe('GastronomyOrderDialogComponent', () => {
     component.confirmCancel(8);
 
     expect(api.cancelOrderItem).toHaveBeenCalledWith(45, 8, { reason: 'Pedido duplicado' });
+  });
+
+  it('sólo permite cancelar una comanda OPEN sin productos activos y evita doble envío', () => {
+    const empty = { ...order, items: [], total: 0 };
+    const closed = new Subject<string | undefined>();
+    dialog.open.and.returnValue({ afterClosed: () => closed.asObservable() });
+    api.cancelEmptyOrder.and.returnValue(new Subject<GastronomyOrderResponse>().asObservable());
+    component.order = empty;
+    expect(component.canCancelEmpty).toBeTrue();
+    component.cancelEmpty(); component.cancelEmpty(); closed.next('Mesa libre'); closed.next('Mesa libre');
+    expect(api.cancelEmptyOrder).toHaveBeenCalledOnceWith(45, { reason: 'Mesa libre' });
+    component.order = { ...empty, items: [order.items[0]] };
+    expect(component.canCancelEmpty).toBeFalse();
   });
 
   it('muestra un error backend sin romper el diálogo', () => {
@@ -236,6 +282,9 @@ describe('GastronomyOrderDialogComponent', () => {
     });
     expect(toastr.success).toHaveBeenCalledWith('Mesa cobrada correctamente');
     expect(dialogRef.close).toHaveBeenCalledWith({ checkoutSuccess: true, orderId: 45 });
+    expect(dialog.open).toHaveBeenCalledWith(ImptimirTicketComponent, jasmine.objectContaining({
+      data: { tipo: 'VENTA', id: 7 },
+    }));
   });
 
   it('evita doble checkout mientras el primero está en curso', () => {

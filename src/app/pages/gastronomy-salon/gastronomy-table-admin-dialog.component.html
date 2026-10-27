@@ -53,6 +53,7 @@
             <div class="table-row__right">
               <small>Orden {{ table.sortOrder }}</small>
               <button mat-stroked-button type="button" (click)="editTable(table)">Editar</button>
+              <button mat-stroked-button color="warn" type="button" (click)="deleteTable(table)" [disabled]="deletingId !== null">Eliminar</button>
             </div>
           </article>
         }

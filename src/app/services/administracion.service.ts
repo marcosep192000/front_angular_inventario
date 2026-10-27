@@ -22,4 +22,11 @@ export class AdministracionService {
   listarPermisos(): Observable<string[]> { return this.http.get<string[]>(`${this.url}/permisos`); }
   obtenerPermisosUsuario(id: number): Observable<PermisosUsuarioResponse> { return this.http.get<PermisosUsuarioResponse>(`${this.url}/usuarios/${id}/permisos`); }
   guardarPermisosUsuario(id: number, request: PermisosUsuarioRequest): Observable<PermisosUsuarioResponse> { return this.http.put<PermisosUsuarioResponse>(`${this.url}/usuarios/${id}/permisos`, request); }
+  configurarPinMozo(id: number, pin: string | null, enabled: boolean): Observable<void> {
+    return this.http.put<void>(`${environments.baseURL}gastronomy/waiter/auth/users/${id}/pin?enabled=${enabled}`, enabled ? { pin } : {});
+  }
+  listarMozos(): Observable<UsuarioEmpresa[]> { return this.http.get<UsuarioEmpresa[]>(`${environments.baseURL}gastronomy/waiter/admin/users`); }
+  crearMozo(request: UsuarioEmpresaRequest): Observable<UsuarioEmpresa> { return this.http.post<UsuarioEmpresa>(`${environments.baseURL}gastronomy/waiter/admin/users`, request); }
+  actualizarMozo(id: number, request: UsuarioEmpresaRequest): Observable<UsuarioEmpresa> { return this.http.put<UsuarioEmpresa>(`${environments.baseURL}gastronomy/waiter/admin/users/${id}`, request); }
+  configurarPinMozoAdministrado(id: number, pin: string | null, enabled: boolean): Observable<void> { return this.http.put<void>(`${environments.baseURL}gastronomy/waiter/admin/users/${id}/pin?enabled=${enabled}`, enabled ? { pin } : {}); }
 }

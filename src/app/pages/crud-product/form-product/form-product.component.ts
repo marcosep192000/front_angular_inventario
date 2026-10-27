@@ -47,6 +47,9 @@ import { normalizeOptionalBarcode } from './product-form.utils';
 import { ProductImage } from '../../../interfaces/product-image';
 import { GastronomyGroup, GastronomyOption, GastronomySelectionType } from '../../../interfaces/gastronomy';
 import { GastronomyService } from '../../../services/gastronomy.service';
+import { AdministracionService } from '../../../services/administracion.service';
+import { LicenseService } from '../../../services/license.service';
+import { LICENSE_USABLE } from '../../../interfaces/license';
 
 @Component({
   selector: 'app-form-product',
@@ -112,6 +115,8 @@ export class FormProductComponent implements OnInit, OnDestroy {
     private supplierService: SupplierService,
     private inventoryService: InventoryService,
     private gastronomyService: GastronomyService,
+    private administracionService: AdministracionService,
+    private licenseService: LicenseService,
   ) {
     this.formGroup = this.fb.group({
       category: [1],
@@ -270,6 +275,11 @@ export class FormProductComponent implements OnInit, OnDestroy {
 
   loadGastronomy(): void {
     const productId = Number(this.data.updateProduct); if (!productId) return;
+    this.administracionService.obtenerEmpresa().pipe(
+      switchMap(empresa => empresa?.businessType === 'GASTRONOMY' ? this.licenseService.obtenerEstado() : of(null)),
+      switchMap(estado => estado && LICENSE_USABLE.includes(estado.status) ? this.gastronomyService.groups(productId) : of([])),
+    ).subscribe({ next: groups => { this.gastronomyGroups = [...groups].sort((a, b) => a.sortOrder - b.sortOrder); }, error: () => this.toastr.error('No se pudo cargar la configuración gastronómica.') });
+    return;
     this.loadingGastronomy = true;
     this.gastronomyService.groups(productId).pipe(finalize(() => this.loadingGastronomy = false)).subscribe({ next: groups => this.gastronomyGroups = [...groups].sort((a, b) => a.sortOrder - b.sortOrder), error: () => this.toastr.error('No se pudo cargar la configuración gastronómica.') });
   }

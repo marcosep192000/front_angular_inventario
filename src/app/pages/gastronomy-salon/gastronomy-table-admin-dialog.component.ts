@@ -37,6 +37,7 @@ export class GastronomyTableAdminDialogComponent implements OnInit {
   tables: GastronomyTable[] = [];
   loading = true;
   saving = false;
+  deletingId: number | null = null;
   editing: GastronomyTable | null = null;
   showForm = false;
   form = this.fb.group({
@@ -111,6 +112,15 @@ export class GastronomyTableAdminDialogComponent implements OnInit {
 
   close(): void {
     this.dialogRef.close();
+  }
+
+  deleteTable(table: GastronomyTable): void {
+    if (this.deletingId !== null || !window.confirm(`¿Eliminar ${table.name}? Esta acción no se puede deshacer.`)) return;
+    this.deletingId = table.id;
+    this.gastronomyService.deleteTable(table.id).pipe(finalize(() => this.deletingId = null)).subscribe({
+      next: () => { this.toastr.success('Mesa eliminada.'); this.load(); this.data.refreshSalon(); },
+      error: error => this.toastr.error(this.message(error)),
+    });
   }
 
   private message(error: any): string {

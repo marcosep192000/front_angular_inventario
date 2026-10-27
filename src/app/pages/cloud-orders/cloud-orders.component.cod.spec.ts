@@ -24,20 +24,17 @@ describe('CloudOrdersComponent COD dispatch', () => {
     expect(CloudOrdersComponent.prototype.isCodDelivery.call(context, codOrder())).toBeFalse();
   });
 
-  it('shows only active cadetes and selects the unique eligible courier without replacing a valid selection', () => {
+  it('shows only Web-enabled cadetes and selects the unique eligible courier without replacing a valid selection', () => {
     const order = codOrder();
     const context: any = {
       codCouriers: [],
       codCourierId: undefined,
       isCurrentSelection: () => true,
-      isActiveCourier: (employee: any) => (CloudOrdersComponent.prototype as any).isActiveCourier.call({}, employee),
-      empleados: {
-        getAll: () => of([
-          { id: 7, nombre: 'Ana', apellido: 'Cadete', activo: true, puesto: 'cAdEtE' },
-          { id: 8, nombre: 'Luis', apellido: 'Inactivo', activo: false, puesto: 'CADETE' },
-          { id: 9, nombre: 'Marta', apellido: 'Caja', activo: true, puesto: 'Cajera' },
-        ]),
-      },
+      gastronomy: { couriers: () => of([
+        { id: 7, name: 'Ana Cadete', webEnabled: true },
+        { id: 8, name: 'Luis Inactivo', webEnabled: false },
+        { id: 9, name: 'Marta Caja', webEnabled: false },
+      ]) },
       toast: jasmine.createSpyObj('ToastrService', ['error']),
     };
 
@@ -46,9 +43,9 @@ describe('CloudOrdersComponent COD dispatch', () => {
     expect(context.codCourierId).toBe(7);
 
     context.codCourierId = 7;
-    context.empleados.getAll = () => of([
-      { id: 7, nombre: 'Ana', apellido: 'Cadete', activo: true, puesto: 'Cadete' },
-      { id: 10, nombre: 'Diego', apellido: 'Cadete', activo: true, puesto: 'CADETE' },
+    context.gastronomy.couriers = () => of([
+      { id: 7, name: 'Ana Cadete', webEnabled: true },
+      { id: 10, name: 'Diego Cadete', webEnabled: true },
     ]);
     (CloudOrdersComponent.prototype as any).loadCodCouriers.call(context, order, 1);
     expect(context.codCouriers.map((courier: any) => courier.id)).toEqual([7, 10]);
@@ -320,7 +317,7 @@ describe('CloudOrdersComponent COD dispatch', () => {
     result.next({ ignored: true });
     result.complete();
 
-    expect(dispatch).toHaveBeenCalledWith(41, { courierEmployeeId: 7, tipoDocumento: 'FACTURA_C', clientId: 9 });
+    expect(dispatch).toHaveBeenCalledWith(41, { courierId: 7, tipoDocumento: 'FACTURA_C', clientId: 9 });
     expect(context.open).toHaveBeenCalledOnceWith(41);
     expect(context.notifications.refreshNow).toHaveBeenCalledTimes(1);
   });

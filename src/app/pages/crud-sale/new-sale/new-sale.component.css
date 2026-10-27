@@ -1545,3 +1545,13 @@
   font-size: 10px;
 }
 .punto-caja-selector{display:grid;gap:3px;min-width:150px}.punto-caja-selector span{font-size:.68rem;font-weight:700;color:#74677f}.punto-caja-selector select{height:38px;padding:0 10px;border:1px solid #d8d0df;border-radius:9px;background:#fff;color:#3c3344}
+:host .sale-draft-card { display:flex; justify-content:space-between; gap:1rem; align-items:center; margin:1rem auto; padding:1.1rem 1.3rem; max-width:760px; color:#33224d; background:linear-gradient(135deg,#fff,#f4efff); border:1px solid #ded1f5; border-radius:15px; box-shadow:0 8px 24px rgba(74,42,120,.12); }
+:host .sale-draft-eyebrow { color:#7652a6; font-size:.72rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
+:host .sale-draft-card h2 { margin:.2rem 0; color:#38215d; font-size:1.15rem; }
+:host .sale-draft-card p { margin:0; color:#6b6078; font-size:.88rem; }
+:host .sale-draft-actions { display:flex; flex-wrap:wrap; gap:.55rem; }
+:host .sale-draft-actions button { min-height:2.4rem; padding:.55rem .9rem; border-radius:9px; font:inherit; font-weight:700; cursor:pointer; }
+:host .sale-draft-continue { color:#fff; background:#6940a5; border:1px solid #6940a5; }
+:host .sale-draft-discard { color:#6a587e; background:transparent; border:1px solid #cfc1e5; font-weight:600!important; }
+@media(max-width:640px){:host .sale-draft-card{margin:.7rem;align-items:stretch;flex-direction:column}.sale-draft-actions button{width:100%}.sale-draft-actions{flex-direction:column}}
+

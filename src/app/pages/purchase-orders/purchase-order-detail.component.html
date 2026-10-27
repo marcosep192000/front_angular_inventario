@@ -1,5 +1,4 @@
 <section class="po-page">
-  <div class="po-state" *ngIf="loading"><mat-icon>hourglass_top</mat-icon>Cargando pedido…</div>
   <ng-container *ngIf="order as o">
     <header class="po-hero"><div><p>PEDIDO {{ o.orderNumber }}</p><h1>{{ o.provider.name }}</h1><span>Creado {{ o.createdAt | date:'dd/MM/yyyy HH:mm' }} · CUIT {{ o.provider.cuit }}</span></div><span class="status big" [attr.data-status]="o.status">{{ label(o.status) }}</span></header>
     <div class="detail-actions">
