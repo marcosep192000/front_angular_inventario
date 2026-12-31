@@ -3,6 +3,7 @@
       HEADER
   ===========================-->
   <div class="header-form">
+    <button mat-icon-button type="button" class="dialog-close" aria-label="Cerrar" style="order:3;margin-left:auto;color:#fff" (click)="cancelar()"><mat-icon>close</mat-icon></button>
     <div class="header-icon"> <mat-icon>swap_horiz</mat-icon> </div>
     <div><span>CAJA</span><h2>Registrar movimiento</h2><p>Ingresá el movimiento y su medio de pago.</p></div>
   </div>
@@ -207,8 +208,8 @@
     ===========================-->
 
     <div class="footer-form">
-      <button type="button" class="btn-cancelar" (click)="cancelar()">Cancelar</button>
-      <button type="submit" class="btn-guardar"><mat-icon>save</mat-icon> Guardar movimiento</button>
+      <button type="button" class="btn-cancelar" [disabled]="procesando" (click)="cancelar()">Cancelar</button>
+      <button type="submit" class="btn-guardar" [disabled]="procesando"><mat-icon>{{procesando ? 'hourglass_empty' : 'save'}}</mat-icon>{{procesando ? ' Guardando...' : (respuestaIncierta ? ' Reintentar operación' : ' Guardar movimiento')}}</button>
     </div>
   </form>
 </div>

@@ -18,9 +18,46 @@
       {{ subtitulo }}
     </h3>
 
-    <div class="tabla-wrapper">
+    <section class="egresos-unificados" *ngIf="data.tipo === 'EGRESO'">
+      <div class="bancos-estado" *ngIf="cajaCargando || bancosCargando"><mat-spinner diameter="22"></mat-spinner><span>Cargando movimientos…</span></div>
+      <div class="bancos-estado no-disponible" *ngIf="cajaError || bancosError">Datos incompletos: una fuente no está disponible.</div>
 
-      <table class="tabla-detalles">
+      <div class="tabla-wrapper tabla-egresos-unificados ip-table-scroll" *ngIf="!cajaCargando">
+        <table class="tabla-detalles ip-table">
+          <thead><tr><th>Fecha</th><th>Concepto / Comprobante</th><th>Origen</th><th class="ip-table-amount">Importe</th><th>Detalle</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let item of movimientosEgresosVisibles; trackBy: trackByMovimientoEgreso">
+              <td>{{ item.fecha | date:'dd/MM/yyyy' }}</td>
+              <td>{{ item.concepto }}</td>
+              <td>{{ item.origenDetalle }}</td>
+              <td class="ip-table-amount">{{ item.importe | currency:'ARS':'symbol':'1.2-2':'es-AR' }}</td>
+              <td>
+                <button
+                  *ngIf="item.origen === 'CAJA' && item.movimientoCaja"
+                  type="button"
+                  mat-icon-button
+                  class="accion-ver"
+                  matTooltip="Ver detalle"
+                  (click)="getDetalleVenta(item.movimientoCaja)">
+                  <mat-icon>visibility</mat-icon>
+                </button>
+              </td>
+            </tr>
+            <tr *ngIf="!movimientosEgresosVisibles.length"><td colspan="5">Sin egresos para mostrar.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="total-egresos-unificado" *ngIf="consultasEgresosCompletas">
+        <span>Total informativo de los movimientos visibles</span>
+        <strong>{{ totalGeneralEgresosInformativo | currency:'ARS':'symbol':'1.2-2':'es-AR' }}</strong>
+      </div>
+      <p class="nota-egresos-unificados" *ngIf="!consultasEgresosCompletas">El total informativo estará disponible cuando Caja y Bancos completen sus consultas.</p>
+    </section>
+
+    <div class="tabla-wrapper ip-table-scroll" *ngIf="data.tipo === 'INGRESO'">
+
+      <table class="tabla-detalles ip-table">
 
         <thead>
 
@@ -61,6 +98,14 @@
             <td>
 
               {{ item.numeroComprobante }}
+
+              <small class="referencia-cheque" *ngIf="data.tipo === 'EGRESO' && referenciaChequeVerificable(item)">
+                Cheque {{ referenciaChequeVerificable(item) }}
+              </small>
+
+              <small class="origen-historico" *ngIf="data.tipo === 'EGRESO' && esChequeHistorico(item)">
+                Histórico · origen no determinado
+              </small>
 
             </td>
 
@@ -174,13 +219,11 @@
 
     </div>
 
-    <div class="card-total">
+    <div class="card-total" *ngIf="data.tipo === 'INGRESO'">
 
       <div class="texto-total">
 
-        {{ data.tipo === 'INGRESO'
-        ? '🟢 TOTAL INGRESOS'
-        : '🔴 TOTAL EGRESOS' }}
+        🟢 TOTAL INGRESOS
 
       </div>
 

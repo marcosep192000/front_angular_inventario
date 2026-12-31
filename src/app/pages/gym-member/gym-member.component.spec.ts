@@ -8,6 +8,7 @@ import { GymMemberComponent } from './gym-member.component';
 import { ClientService } from '../../services/client.service';
 import { GymService } from '../../services/gym.service';
 import { TokenService } from '../../services/token.service';
+import { HttpClient } from '@angular/common/http';
 
 describe('GymMemberComponent', () => {
   let component: GymMemberComponent;
@@ -19,14 +20,14 @@ describe('GymMemberComponent', () => {
   beforeEach(async () => {
     authorities = ['ADMIN'];
     permissions = [];
-    gym = jasmine.createSpyObj('GymService', ['memberProfile', 'memberStatus', 'memberships', 'membershipPlans', 'paymentHistory', 'attendanceHistory', 'financialStatus', 'createMembership', 'renewMembership', 'payMembership', 'authorizeAccessOverride', 'revokeAccessOverride']);
-    gym.memberStatus.and.returnValue(of({ clientId: 1, status: 'SCHEDULED', membershipId: 2, planName: 'Mensual', startDate: '2026-11-01', expiresAt: '2026-11-30', daysRemaining: null, daysExpired: null, pendingRenewal: false })); gym.memberships.and.returnValue(of([])); gym.membershipPlans.and.returnValue(of([])); gym.paymentHistory.and.returnValue(of([])); gym.attendanceHistory.and.returnValue(of([]));
+    gym = jasmine.createSpyObj('GymService', ['memberProfile', 'memberStatus', 'memberships', 'membershipPlans', 'paymentHistory', 'attendanceHistory', 'rejectedAccessHistory', 'financialStatus', 'creditBalance', 'accessOverrideHistory', 'routines', 'routineCatalog', 'trainingSessions', 'bodyMeasurements', 'createMembership', 'renewMembership', 'payMembership', 'authorizeAccessOverride', 'revokeAccessOverride']);
+    gym.memberStatus.and.returnValue(of({ clientId: 1, status: 'SCHEDULED', membershipId: 2, planName: 'Mensual', startDate: '2026-11-01', expiresAt: '2026-11-30', daysRemaining: null, daysExpired: null, pendingRenewal: false, financialStatus: null })); gym.memberships.and.returnValue(of([])); gym.membershipPlans.and.returnValue(of([])); gym.paymentHistory.and.returnValue(of([])); gym.attendanceHistory.and.returnValue(of([])); gym.rejectedAccessHistory.and.returnValue(of([])); gym.financialStatus.and.returnValue(of({} as any)); gym.creditBalance.and.returnValue(of({ walletId: null, availableAmount: 0, movementKind: null, movementId: null })); gym.accessOverrideHistory.and.returnValue(of({ content: [], totalPages: 0, totalElements: 0 } as any)); gym.routines.and.returnValue(of([])); gym.routineCatalog.and.returnValue(of([])); gym.trainingSessions.and.returnValue(of([])); gym.bodyMeasurements.and.returnValue(of([]));
     dialog = jasmine.createSpyObj('MatDialog', ['open']);
     await TestBed.configureTestingModule({ imports: [GymMemberComponent, NoopAnimationsModule], providers: [
-      { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '1' } } } },
+      { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '1' }, queryParamMap: { get: () => null } } } },
       { provide: ClientService, useValue: { obtenerClientePorId: () => of({ id: 1, name: 'Ana', lastName: '', status: false }) } },
       { provide: GymService, useValue: gym }, { provide: MatDialog, useValue: dialog },
-      { provide: TokenService, useValue: { getAuthorities: () => authorities, getPermissions: () => permissions } }, { provide: ToastrService, useValue: jasmine.createSpyObj('ToastrService', ['success', 'error']) },
+      { provide: TokenService, useValue: { getAuthorities: () => authorities, getPermissions: () => permissions } }, { provide: ToastrService, useValue: jasmine.createSpyObj('ToastrService', ['success', 'error']) }, { provide: HttpClient, useValue: { get: () => of([]), post: () => of({}) } },
     ] }).overrideProvider(MatDialog, { useValue: dialog }).compileComponents();
     const fixture: ComponentFixture<GymMemberComponent> = TestBed.createComponent(GymMemberComponent); component = fixture.componentInstance; fixture.detectChanges();
   });

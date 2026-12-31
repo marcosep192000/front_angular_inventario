@@ -82,6 +82,7 @@ export class AppComponent implements OnInit {
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const target = event.target as HTMLElement | null;
     if (target?.tagName === 'TEXTAREA' || target?.isContentEditable) return;
+    if (target?.closest('button, [role="button"], a')) return;
 
     const dialog = typeof document !== 'undefined'
       ? document.querySelector('.mat-mdc-dialog-container')

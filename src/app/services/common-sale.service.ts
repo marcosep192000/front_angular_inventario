@@ -20,4 +20,8 @@ export class CommonSaleService {
       saleCommons
     );
   }
+
+  quote(sale: SaleCommon): Observable<SaleCommon> {
+    return this.httpClient.post<SaleCommon>(`${this.baseUrl}ticket/quote`, sale);
+  }
 }

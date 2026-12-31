@@ -4,7 +4,8 @@
 
 <mat-tab-group
   class="tab_group"
-  [selectedIndex]="0">
+   #tabs [preserveContent]="true" [selectedIndex]="pestana"
+  (selectedIndexChange)="cambiarPestana($event, tabs)">
 
 
   <!-- =======================================================
@@ -120,7 +121,7 @@
         <table
           mat-table
           [dataSource]="dataSource"
-          class="table">
+          class="table ip-table">
 
 
           <!-- =================================================
@@ -329,7 +330,7 @@
 
                 <button
                   mat-icon-button
-                  class="accion-editar"
+                  class="accion-editar ip-table-edit"
                   type="button"
                   matTooltip="Editar proveedor"
                   (click)="updateSupplier(element.id)">
@@ -345,7 +346,7 @@
 
                 <button
                   mat-icon-button
-                  class="accion-eliminar"
+                  class="accion-eliminar ip-table-delete"
                   type="button"
                   matTooltip="Eliminar proveedor"
                   [disabled]="deleting"
@@ -441,7 +442,7 @@
            PAGINADOR
       ==================================================== -->
 
-      <mat-paginator
+      <mat-paginator class="ip-table-paginator"
         [pageSize]="8"
         [pageSizeOptions]="[
           5,

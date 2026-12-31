@@ -1,0 +1,67 @@
+<header>
+  <mat-icon>edit</mat-icon>
+  <div>
+    <h2 id="titulo-linea">{{ titulo }}</h2>
+    <ng-container *ngIf="!servicio">
+      <strong class="nombre-producto" [title]="original.name">{{ original.name }}</strong>
+      <small>Código interno: {{ original.productId || original.id }}<ng-container *ngIf="original.barCode"> · Código de barras: {{ original.barCode }}</ng-container></small>
+    </ng-container>
+  </div>
+  <button mat-icon-button type="button" mat-dialog-close aria-label="Cerrar"><mat-icon>close</mat-icon></button>
+</header>
+<mat-dialog-content (keydown.control.enter)="$event.preventDefault(); guardar()">
+  <div class="campos">
+    <label [class.ancho]="!usaCodigo">
+      {{ servicio ? 'Descripción' : 'Descripción adicional (opcional)' }}
+      <input id="descripcion-linea" [(ngModel)]="descripcion" (blur)="tocados.add('descripcion')" [required]="servicio">
+    </label>
+    <label *ngIf="usaCodigo">Código de proveedor<input [(ngModel)]="codigo" (blur)="tocados.add('codigo')"></label>
+    <label>Precio lista proveedor
+      <span class="precio-compra">
+        <span aria-hidden="true">$</span>
+        <input type="text" inputmode="decimal" [importeArgentino]="4" [(ngModel)]="precio"
+          (blur)="tocados.add('precio')" aria-label="Precio lista proveedor">
+      </span>
+    </label>
+    <label>Cantidad<input id="cantidad-linea" (focus)="$any($event.target).select()" type="number" min="0.000001" step="any" [(ngModel)]="cantidad" (blur)="tocados.add('cantidad')"></label>
+    <label *ngIf="!servicio" class="ancho">Presentación de compra
+      <select (blur)="tocados.add('presentacion')" [ngModel]="presentacionId" (ngModelChange)="cambiarPresentacion($event)" [disabled]="cargando || falloCarga">
+        <option [ngValue]="0">{{ nombreUnidad }} ({{ unidad }})</option>
+        <option *ngIf="presentacionId && !presentacion" [ngValue]="presentacionId" disabled>{{ original.presentationName }}</option>
+        <option *ngFor="let p of presentaciones" [ngValue]="p.id">{{ p.name }} · {{ p.conversionFactor }} {{ unidad }}</option>
+      </select>
+      <small *ngIf="cargando">Consultando presentaciones…</small>
+      <small *ngIf="falloCarga">No se pudieron consultar las presentaciones. Cerrá y volvé a intentar.</small>
+    </label>
+    <label>Alícuota de IVA
+      <select [(ngModel)]="iva" (blur)="tocados.add('iva')">
+        <option *ngFor="let o of opcionesIva" [ngValue]="o.porcentaje">{{ o.etiqueta }}</option>
+      </select>
+    </label>
+    <label class="check"><input type="checkbox" [(ngModel)]="incluyeIva">Precio informado incluye IVA</label>
+  </div>
+  <div class="titulo">
+    <h3>Descuentos sucesivos</h3>
+    <button mat-button color="primary" type="button" (click)="agregarDescuento()"><mat-icon>add</mat-icon>Agregar descuento</button>
+  </div>
+  <div class="descuento" *ngFor="let d of descuentos; let i = index">
+    <label>Descuento {{ i + 1 }} (%)<input type="number" min="0.01" max="100" step="0.01" [(ngModel)]="d.porcentaje" (blur)="tocados.add(d)"></label>
+    <label>Descripción<input [(ngModel)]="d.descripcion" [placeholder]="'Descuento ' + (i + 1)"></label>
+    <button mat-icon-button type="button" class="accion-eliminar" matTooltip="Eliminar descuento"
+      [attr.aria-label]="'Eliminar descuento ' + (i + 1)" (click)="descuentos.splice(i, 1)"><mat-icon>delete_outline</mat-icon></button>
+  </div>
+  <p role="alert" *ngIf="errorVisible as mensaje">{{ mensaje }}</p>
+  <section *ngIf="resumen as r" aria-live="polite">
+    <div>Precio neto unitario<strong>{{ r.precioNeto | currency:'ARS':'symbol':'1.2-4' }}</strong></div>
+    <div>Descuentos netos<strong>{{ r.descuentoTotal | currency:'ARS' }}</strong></div>
+    <div>Subtotal neto<strong>{{ r.subtotalNeto | currency:'ARS' }}</strong></div>
+    <div>IVA<strong>{{ r.importeIva | currency:'ARS' }}</strong></div>
+    <div *ngIf="!servicio && !cargando">Ingreso al stock<strong>{{ ingreso | number:'1.0-6' }} {{ unidad }}</strong></div>
+    <div class="total">Total de la línea<strong>{{ r.precioTotal | currency:'ARS' }}</strong></div>
+  </section>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <small class="atajo">Ctrl + Enter para confirmar la línea</small>
+  <button type="button" mat-button mat-dialog-close>Cancelar</button>
+  <button type="button" mat-raised-button color="primary" [disabled]="cargando || !!error" (click)="guardar()">{{ data.nueva ? 'Agregar línea' : 'Guardar cambios' }}</button>
+</mat-dialog-actions>

@@ -2,7 +2,7 @@
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environments } from '../../environments/environments';
-import { GymBodyMeasurement, GymBodyMeasurementRequest, GymTrainingRequest, GymTrainingSession, GymRoutineCatalogItem, GymRoutine, GymRoutineRequest, GymInactivePage, GymOverrideHistoryPage, GymAccessOverrideRequest, GymActivity, GymActivityRequest, GymAttendance, GymFinancialStatus, GymMemberProfile, GymMemberStatus, GymMembership, GymMembershipContractRequest, GymRejectedAccess, GymAdministrativeIndicators, GymMembershipPayment, GymMembershipPaymentRequest, GymMembershipPlan, GymMembershipPlanActiveRequest, GymMembershipPlanRequest, GymMembershipReception, GymMembershipRequest, GymFeeInvoiceRequest, GymFeeFiscalDocument } from '../interfaces/gym';
+import { GymBodyMeasurement, GymBodyMeasurementRequest, GymTrainingRequest, GymTrainingSession, GymRoutineCatalogItem, GymRoutine, GymRoutineRequest, GymInactivePage, GymOverrideHistoryPage, GymAccessOverrideRequest, GymActivity, GymActivityRequest, GymAttendance, GymFinancialStatus, GymMemberProfile, GymMemberStatus, GymMembership, GymMembershipContractRequest, GymRejectedAccess, GymAdministrativeIndicators, GymMembershipPayment, GymMembershipPaymentRequest, GymMembershipPrepayment, GymMembershipPrepaymentRequest, GymMembershipPrepaymentPreview, GymCreditBalance, GymCreditConsumptionRequest, GymMembershipPlan, GymMembershipPlanActiveRequest, GymMembershipPlanRequest, GymMembershipReception, GymMembershipRequest, GymFeeInvoiceRequest, GymFeeFiscalDocument } from '../interfaces/gym';
 
 @Injectable({ providedIn: 'root' })
 export class GymService {
@@ -64,6 +64,10 @@ export class GymService {
   administrativeIndicators(): Observable<GymAdministrativeIndicators> { return this.http.get<GymAdministrativeIndicators>(`${this.baseUrl}/administrative-indicators`); }
   financialStatus(id:number): Observable<GymFinancialStatus> { return this.http.get<GymFinancialStatus>(`${this.baseUrl}/memberships/${id}/financial-status`); }
   payMembership(id:number, request:GymMembershipPaymentRequest, idempotencyKey:string): Observable<GymMembershipPayment> { return this.http.post<GymMembershipPayment>(`${this.baseUrl}/memberships/${id}/payments`,request,{headers:{'X-Idempotency-Key':idempotencyKey}}); }
+  prepayMembership(id:number, request:GymMembershipPrepaymentRequest, idempotencyKey:string): Observable<GymMembershipPrepayment> { return this.http.post<GymMembershipPrepayment>(`${this.baseUrl}/memberships/${id}/prepayments`,request,{headers:{'X-Idempotency-Key':idempotencyKey}}); }
+  prepaymentPreview(id:number, periods:number):Observable<GymMembershipPrepaymentPreview>{return this.http.post<GymMembershipPrepaymentPreview>(`${this.baseUrl}/memberships/${id}/prepayments/preview`,{periods});}
+  creditBalance(clientId:number): Observable<GymCreditBalance> { return this.http.get<GymCreditBalance>(`${this.baseUrl}/members/${clientId}/credit-balance`); }
+  consumeCredit(clientId:number, feeId:number, request:GymCreditConsumptionRequest, idempotencyKey:string): Observable<GymCreditBalance> { return this.http.post<GymCreditBalance>(`${this.baseUrl}/members/${clientId}/fees/${feeId}/credit-consumption`,request,{headers:{'X-Idempotency-Key':idempotencyKey}}); }
   paymentHistory(clientId:number): Observable<GymMembershipPayment[]> { return this.http.get<GymMembershipPayment[]>(`${this.baseUrl}/members/${clientId}/payments`); }
   attendanceHistory(clientId:number): Observable<GymAttendance[]> { return this.http.get<GymAttendance[]>(`${this.baseUrl}/members/${clientId}/attendances`); }
   rejectedAccessHistory(clientId:number): Observable<GymRejectedAccess[]> { return this.http.get<GymRejectedAccess[]>(`${this.baseUrl}/members/${clientId}/rejected-accesses`); }

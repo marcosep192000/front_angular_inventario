@@ -15,9 +15,14 @@ import { MatInputModule } from '@angular/material/input';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatCardModule } from '@angular/material/card';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { Router } from '@angular/router';
+import { ToastrService } from 'ngx-toastr';
 
 import { CajaService } from '../../../services/caja.service';
 import { CajaArqueo } from '../../../interfaces/caja-arqueo';
+import { BancoService, CuentaBancaria } from '../../../services/banco.service';
+import { compareMoneyCents, moneyCentsToApi, subtractMoneyCents, sumMoneyCents, toMoneyCents } from '../../../shared/utils/money';
 
 import { ConfirmarCierreCajaComponent } from '../dialogs/confirmar-cierre-caja/confirmar-cierre-caja.component';
 import { ImptimirTicketComponent } from '../../crud-sale/imprimir-ticket/imptimir-ticket/imptimir-ticket.component';
@@ -36,12 +41,17 @@ import { ImptimirTicketComponent } from '../../crud-sale/imprimir-ticket/imptimi
     MatFormFieldModule,
     MatIconModule,
     MatCardModule,
+    MatProgressSpinnerModule,
   ],
 
   templateUrl: './arqueo-caja.component.html',
   styleUrls: ['./arqueo-caja.component.css'],
 })
 export class ArqueoCajaComponent implements OnInit {
+
+  cuentasBancarias: CuentaBancaria[] = [];
+  bancosCargando = false;
+  bancosError = false;
 
   // =====================================================
   // ARQUEO
@@ -55,8 +65,11 @@ export class ArqueoCajaComponent implements OnInit {
   // =====================================================
 
   efectivoContado = 0;
+  efectivoContadoIngresado = false;
 
   diferencia = 0;
+  cerrando = false;
+  confirmandoCierre = false;
 
 
   // =====================================================
@@ -97,6 +110,12 @@ export class ArqueoCajaComponent implements OnInit {
     private dialogRef: MatDialogRef<ArqueoCajaComponent>,
 
     private dialog: MatDialog,
+
+    private bancoService: BancoService,
+
+    private router: Router,
+
+    private toastr: ToastrService,
 
   ) {}
 
@@ -158,12 +177,15 @@ export class ArqueoCajaComponent implements OnInit {
 
           this.arqueo = resp;
 
+          this.cargarBancos();
+
 
           // -------------------------------------------------
           // Inicializamos el conteo en cero.
           // -------------------------------------------------
 
           this.efectivoContado = 0;
+          this.efectivoContadoIngresado = false;
 
           this.diferencia = 0;
 
@@ -191,6 +213,32 @@ export class ArqueoCajaComponent implements OnInit {
 
   }
 
+  cargarBancos(): void {
+    this.bancosCargando = true;
+    this.bancosError = false;
+    this.cuentasBancarias = [];
+    this.bancoService.cuentas().subscribe({
+      next: cuentas => {
+        this.bancosCargando = false;
+        this.cuentasBancarias = cuentas;
+      },
+      error: () => {
+        this.bancosCargando = false;
+        this.bancosError = true;
+      },
+    });
+  }
+
+  get saldoBancarioTotal(): number {
+    const saldos = this.cuentasBancarias.map(cuenta => toMoneyCents(cuenta.saldoActual ?? 0));
+    return saldos.some(saldo => saldo === null) ? 0 : moneyCentsToApi(sumMoneyCents(saldos as bigint[]));
+  }
+
+  irADetalleBancario(): void {
+    this.dialogRef.close();
+    this.router.navigate(['/dashboard/bancos']);
+  }
+
 
   // =====================================================
   // CALCULAR DIFERENCIA DE EFECTIVO
@@ -212,9 +260,14 @@ export class ArqueoCajaComponent implements OnInit {
      * NO usamos saldoEsperado.
      */
 
-    this.diferencia =
-      this.efectivoContado -
-      this.arqueo.efectivoEsperado;
+    const contado = this.efectivoContadoCentavos;
+    const esperado = toMoneyCents(this.arqueo.efectivoEsperado);
+
+    if (!this.efectivoContadoIngresado || contado === null || esperado === null) {
+      this.diferencia = 0;
+      return;
+    }
+    this.diferencia = moneyCentsToApi(subtractMoneyCents(contado, esperado));
 
 
     console.log(
@@ -251,12 +304,28 @@ export class ArqueoCajaComponent implements OnInit {
 
   }
 
+  registrarConteo(valor: number | string | null): void {
+    if (valor === null || valor === '') {
+      this.efectivoContadoIngresado = false;
+      this.diferencia = 0;
+      return;
+    }
+    const contado = toMoneyCents(valor);
+    this.efectivoContadoIngresado = contado !== null && contado >= 0n;
+    if (!this.efectivoContadoIngresado) {
+      this.diferencia = 0;
+      return;
+    }
+    this.efectivoContado = moneyCentsToApi(contado!);
+    this.calcularDiferencia();
+  }
+
 
   // =====================================================
   // VALIDAR MONTO RETIRO
   // =====================================================
 
-  validarMontoRetiro(): void {
+  private normalizarMontoRetiro(): void {
 
     /*
      * Si el usuario eligió NO retirar,
@@ -279,7 +348,7 @@ export class ArqueoCajaComponent implements OnInit {
     if (
       this.montoRetiro === null ||
       this.montoRetiro === undefined ||
-      Number.isNaN(this.montoRetiro)
+      toMoneyCents(this.montoRetiro) === null
     ) {
 
       this.montoRetiro = 0;
@@ -291,7 +360,7 @@ export class ArqueoCajaComponent implements OnInit {
      * Nunca permitimos números negativos.
      */
 
-    if (this.montoRetiro < 0) {
+    if ((toMoneyCents(this.montoRetiro) ?? 0n) < 0n) {
 
       this.montoRetiro = 0;
 
@@ -305,15 +374,17 @@ export class ArqueoCajaComponent implements OnInit {
      */
 
     if (
-      this.montoRetiro >
-      this.efectivoContado
+      compareMoneyCents(toMoneyCents(this.montoRetiro) ?? 0n, this.efectivoContadoCentavos ?? 0n) > 0
     ) {
 
-      this.montoRetiro =
-        this.efectivoContado;
+      this.montoRetiro = moneyCentsToApi(this.efectivoContadoCentavos ?? 0n);
 
     }
 
+  }
+
+  validarMontoRetiro(): void {
+    this.normalizarMontoRetiro();
   }
 
 
@@ -330,10 +401,8 @@ export class ArqueoCajaComponent implements OnInit {
     }
 
 
-    return Math.max(
-      0,
-      this.montoRetiro
-    );
+    const retiro = toMoneyCents(this.montoRetiro);
+    return retiro === null || retiro < 0n ? 0 : moneyCentsToApi(retiro);
 
   }
 
@@ -349,11 +418,12 @@ export class ArqueoCajaComponent implements OnInit {
      * del retiro.
      */
 
-    return Math.max(
-      0,
-      this.efectivoContado -
-      this.retiroCaja
-    );
+    const contado = this.efectivoContadoCentavos;
+    const retiro = toMoneyCents(this.retiroCaja);
+    if (contado === null || retiro === null) return 0;
+
+    const disponible = subtractMoneyCents(contado, retiro);
+    return moneyCentsToApi(disponible < 0n ? 0n : disponible);
 
   }
 
@@ -363,6 +433,8 @@ export class ArqueoCajaComponent implements OnInit {
   // =====================================================
 
   cerrar(): void {
+
+    if (this.cerrando) return;
 
     this.dialogRef.close();
 
@@ -375,7 +447,7 @@ export class ArqueoCajaComponent implements OnInit {
 
   confirmarCierre(): void {
 
-    if (!this.arqueo) {
+    if (!this.arqueo || this.cerrando || this.confirmandoCierre) {
 
       return;
 
@@ -386,14 +458,9 @@ export class ArqueoCajaComponent implements OnInit {
     // Validar primero el conteo
     // -------------------------------------------------
 
-    if (this.efectivoContado < 0) {
-
-      console.error(
-        'El efectivo contado no puede ser negativo'
-      );
-
+    if (!this.efectivoContadoIngresado || this.efectivoContadoCentavos === null || this.efectivoContadoCentavos < 0n) {
+      this.toastr.warning('Ingresá un conteo válido de efectivo antes de confirmar el cierre.');
       return;
-
     }
 
 
@@ -403,11 +470,10 @@ export class ArqueoCajaComponent implements OnInit {
 
     this.validarMontoRetiro();
 
+    this.calcularDiferencia();
 
-    if (
-      this.retiroCaja >
-      this.efectivoContado
-    ) {
+
+    if (compareMoneyCents(toMoneyCents(this.retiroCaja)!, this.efectivoContadoCentavos!) > 0) {
 
       console.error(
         'No se puede retirar más efectivo del contado'
@@ -423,12 +489,19 @@ export class ArqueoCajaComponent implements OnInit {
      * el diálogo de confirmación.
      */
 
+    this.confirmandoCierre = true;
+
     const dialogRef = this.dialog.open(
       ConfirmarCierreCajaComponent,
       {
         width: '450px',
         maxWidth: '95vw',
         disableClose: true,
+        data: toMoneyCents(this.diferencia) === 0n ? null : {
+          efectivoEsperado: this.arqueo.efectivoEsperado,
+          efectivoContado: this.efectivoContado,
+          diferencia: this.diferencia,
+        },
       },
     );
 
@@ -437,6 +510,8 @@ export class ArqueoCajaComponent implements OnInit {
       .afterClosed()
 
       .subscribe((confirmado: boolean) => {
+
+        this.confirmandoCierre = false;
 
         if (!confirmado) {
 
@@ -458,7 +533,7 @@ export class ArqueoCajaComponent implements OnInit {
 
   private ejecutarCierre(): void {
 
-    if (!this.arqueo) {
+    if (!this.arqueo || this.cerrando) {
 
       return;
 
@@ -469,7 +544,7 @@ export class ArqueoCajaComponent implements OnInit {
     // VALIDACIONES
     // =================================================
 
-    if (this.efectivoContado < 0) {
+    if (this.efectivoContadoCentavos === null || this.efectivoContadoCentavos < 0n) {
 
       console.error(
         'El efectivo contado no puede ser negativo'
@@ -483,7 +558,10 @@ export class ArqueoCajaComponent implements OnInit {
     this.validarMontoRetiro();
 
 
-    if (this.retiroCaja < 0) {
+    const retiroCentavos = toMoneyCents(this.retiroCaja);
+    const contadoCentavos = this.efectivoContadoCentavos;
+
+    if (retiroCentavos === null || retiroCentavos < 0n) {
 
       console.error(
         'El retiro no puede ser negativo'
@@ -494,10 +572,7 @@ export class ArqueoCajaComponent implements OnInit {
     }
 
 
-    if (
-      this.retiroCaja >
-      this.efectivoContado
-    ) {
+    if (contadoCentavos === null || compareMoneyCents(retiroCentavos, contadoCentavos) > 0) {
 
       console.error(
         'No se puede retirar más efectivo del contado'
@@ -518,6 +593,19 @@ export class ArqueoCajaComponent implements OnInit {
 
     const efectivoProximaCaja =
       this.efectivoParaProximaCaja;
+
+    this.cerrando = true;
+
+    // El cierre de un turno individual reutiliza este arqueo, pero la transacción
+    // se ejecuta exclusivamente desde Caja del Día contra /turnos/{id}/cierre.
+    if (this.data?.turnoId) {
+      this.cerrando = false;
+      this.dialogRef.close({
+        efectivoContado: moneyCentsToApi(contadoCentavos),
+        efectivoParaProximaCaja: efectivoProximaCaja,
+      });
+      return;
+    }
 
 
     console.log(
@@ -572,7 +660,7 @@ export class ArqueoCajaComponent implements OnInit {
 
       .cerrarPunto(
         this.data.puntoCajaId,
-        this.efectivoContado,
+        moneyCentsToApi(contadoCentavos),
         efectivoProximaCaja
       )
 
@@ -580,9 +668,14 @@ export class ArqueoCajaComponent implements OnInit {
 
         next: () => {
 
+          this.cerrando = false;
+
           console.log(
             'Caja cerrada correctamente'
           );
+
+          this.toastr.success('Caja cerrada correctamente.');
+          this.exportarPdf();
 
 
           /*
@@ -605,15 +698,43 @@ export class ArqueoCajaComponent implements OnInit {
 
         error: (err) => {
 
+          this.cerrando = false;
+
           console.error(
             'Error al cerrar caja:',
             err
           );
 
+          this.toastr.error(this.mensajeErrorCierre(err));
+
         },
 
       });
 
+  }
+
+  private mensajeErrorCierre(error: any): string {
+    const respuesta = error?.error;
+    if (typeof respuesta === 'string' && respuesta.trim()) return respuesta;
+    return respuesta?.message || respuesta?.error || error?.message || 'No se pudo cerrar la caja. Verifique la conexión e intente nuevamente.';
+  }
+
+  private get efectivoContadoCentavos(): bigint | null {
+    return toMoneyCents(this.efectivoContado);
+  }
+
+  get diferenciaEsCero(): boolean {
+    return toMoneyCents(this.diferencia) === 0n;
+  }
+
+  get diferenciaEsPositiva(): boolean {
+    const diferencia = toMoneyCents(this.diferencia);
+    return diferencia !== null && compareMoneyCents(diferencia, 0n) > 0;
+  }
+
+  get diferenciaEsNegativa(): boolean {
+    const diferencia = toMoneyCents(this.diferencia);
+    return diferencia !== null && compareMoneyCents(diferencia, 0n) < 0;
   }
 
 

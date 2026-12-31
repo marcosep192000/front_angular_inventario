@@ -4,7 +4,7 @@ import { Subject } from 'rxjs';
 describe('carrito de NewSaleComponent', () => {
   let c:any;
   beforeEach(() => {
-    c=Object.create(NewSaleComponent.prototype);c.products=[];
+    c=Object.create(NewSaleComponent.prototype);c.products=[];c.descuentosLinea=new Map();c.compositePromotions=[];
     c.toastr=jasmine.createSpyObj('toast',['warning','error','success']);
   });
   const product=(extra:any={})=>({id:1,name:'Producto',barCode:null,availableStock:10.5,minimumStock:2.5,stock:999,...extra});
@@ -86,7 +86,7 @@ describe('carrito de NewSaleComponent', () => {
   it('mantiene visible el resultado activo al navegar una lista extensa', fakeAsync(() => {
     const scrollIntoView = jasmine.createSpy('scrollIntoView');
     c.resultadosProducto = { get: (index:number) => index === 7 ? { nativeElement: { scrollIntoView } } : undefined };
-    c.indiceSeleccionado = 6;c.mostrarResultados = true;c.productosEncontrados = Array.from({length:12},(_,id)=>product({id}));
+    c.indiceSeleccionado = 6;c.mostrarResultados = true;c.promocionesEncontradas=[];c.productosEncontrados = Array.from({length:12},(_,id)=>product({id}));
     c.manejarTeclado(new KeyboardEvent('keydown',{key:'ArrowDown'}));flushMicrotasks();
     expect(c.indiceSeleccionado).toBe(7);
     expect(scrollIntoView).toHaveBeenCalledWith({block:'nearest'});
@@ -118,5 +118,35 @@ describe('carrito de NewSaleComponent', () => {
     const requestId=c.commonSale.saveCommon.calls.argsFor(0)[0].requestId;
     first.error({});c.saveCommonSale(sale);
     expect(c.commonSale.saveCommon.calls.argsFor(1)[0].requestId).toBe(requestId);
+  });
+  it('recotiza promociones al resolver el cliente después de cargar el carrito', () => {
+    c.products=[product({promotionActive:true})];c.descuento=undefined;c.descuentosLinea=new Map();
+    c.aplicarDescuentosYRecotizar=jasmine.createSpy('recotizar');
+    c.recotizarDescuentosSiCorresponde();
+    expect(c.aplicarDescuentosYRecotizar).toHaveBeenCalledTimes(1);
+  });
+  it('agrupa los componentes cotizados de un combo sin usar su índice de carrito', () => {
+    const combo=product({id:-131,name:'Fernet + Coca',quantity:1,salePrice:30000,compositePromotionRequestId:131});
+    c.products=[combo]; c.descuento=undefined; c.descuentosLinea=new Map();
+    c.cotizacion={descuentoTotal:1000,detalles:[
+      {indice:0,importeOriginal:2000,descuento:64.52,importeFinal:1935.48,compositePromotionRequestId:131,descuentoOrigen:'PROMOCION'},
+      {indice:1,importeOriginal:29000,descuento:935.48,importeFinal:28064.52,compositePromotionRequestId:131,descuentoOrigen:'PROMOCION'},
+    ]};
+    expect(c.importeFinalLinea(combo,0)).toBe(30000);
+    expect(c.importeDescuentoLinea(combo,0)).toBe(1000);
+    expect(c.ahorroPromocionalCotizado()).toBe(1000);
+    expect(c.descuentoCotizado()).toBe(0);
+  });
+  it('explica el bloqueo mientras falta la cotización de una promoción', () => {
+    c.products=[product({promotionActive:true})];c.descuento=undefined;c.descuentosLinea=new Map();c.cotizacion=undefined;
+    c.cajaAbierta=true;c.cotizandoDescuento=false;
+    expect(c.motivoCobroBloqueado).toContain('cotización vigente');
+  });
+  it('anticipa Factura B para Consumidor Final antes del cobro', () => {
+    c.selectedClient={id:1,condicionIva:'CONSUMIDOR_FINAL'};c.condicionIvaEmisor='RESPONSABLE_INSCRIPTO';
+    c.tipoDocumento='FACTURA_A';c.modoFacturacion='INTERNA';
+    c.validarModoParaDocumento();
+    expect(c.tipoDocumento).toBe('FACTURA_B');
+    expect(c.toastr.warning).toHaveBeenCalled();
   });
 });

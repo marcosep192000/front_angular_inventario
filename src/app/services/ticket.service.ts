@@ -1,9 +1,11 @@
 import { Injectable } from '@angular/core';
 import { environments } from '../../environments/environments';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { SaleCommon } from '../interfaces/sale-common';
+
+export interface TicketReturnPreview { ticketId:number; numero:string; clientId:number; tipoDocumento:string; clientName:string; fiscalStatus:string|null; eligible:boolean; reason:string|null; pendingDebt:number; maxDebtReduction:number; lines:{detailId:number;productId:number;presentationId:number|null;variantId:number|null;productName:string;presentation:string|null;variant:string|null;soldQuantity:number;returnedQuantity:number;remainingQuantity:number;originalUnitPrice:number;maximumAmount:number;compositePromotionName?:string|null;compositePromotionGroup?:string|null;compositePromotionPriceShare?:number|null}[]; refunds:{medioPago:string;originallyPaid:number;alreadyRefunded:number;availableToRefund:number}[]; }
 
 @Injectable({
   providedIn: 'root'
@@ -23,9 +25,20 @@ export class TicketService {
     );
   }
 
+  facturasCajaEmisionActual(puntoCajaId?: number): Observable<SaleCommon[]> {
+    const params = puntoCajaId == null ? undefined : new HttpParams().set('puntoCajaId', String(puntoCajaId));
+    return this.http.get<SaleCommon[]>(`${this.baseUrl}ticket/caja-emision/actual`, { params });
+  }
+
+  facturasCajaEmision(cajaId: number): Observable<SaleCommon[]> {
+    return this.http.get<SaleCommon[]>(`${this.baseUrl}ticket/caja-emision/${cajaId}`);
+  }
+
   obtenerTipoDocumentoSugerido(clienteId: number): Observable<'FACTURA_A' | 'FACTURA_B' | 'FACTURA_C'> {
     return this.http.get<'FACTURA_A' | 'FACTURA_B' | 'FACTURA_C'>(`${this.baseUrl}ticket/tipo-documento-sugerido/${clienteId}`);
   }
+
+  returnPreview(ticketId:number): Observable<TicketReturnPreview> { return this.http.get<TicketReturnPreview>(`${this.baseUrl}ticket/${ticketId}/return-preview`); }
 
   private normalizarTicket(response: any): SaleCommon {
     const ticket = response?.ticket ?? response?.data ?? response;

@@ -1,246 +1,39 @@
-/* =========================================================
-   FORMULARIO DATOS FACTURA PROVEEDOR
-========================================================= */
-
-:host {
-  display: block;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-* {
-  box-sizing: border-box;
-}
-
-
-/* =========================================================
-   FORMULARIO
-========================================================= */
-
-form {
-  width: 100%;
-  margin: 0;
-  padding: 0;
-}
-
-
-/* =========================================================
-   CONTENEDOR PRINCIPAL
-========================================================= */
-
+:host { display: block; container-type: inline-size; }
+form { padding: 12px 16px 14px; }
+h3 { display: flex; gap: 8px; align-items: center; margin: 0 0 12px; color: #542e93; font-size: 15px; font-weight: 700; }
 .col-1 {
   display: grid;
-
-  grid-template-columns:
-    repeat(3, minmax(220px, 1fr));
-
-  gap: 18px;
-
-  width: 100%;
-
-  margin-bottom: 25px;
-
-  padding: 24px;
-
-  background: #ffffff;
-
-  border: 1px solid #e2e2e2;
-
-  border-radius: 14px;
-
-  box-shadow:
-    0 3px 12px rgba(0, 0, 0, 0.07);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 14px 12px;
 }
-
-
-/* =========================================================
-   CAMPOS
-========================================================= */
-
-.input,
-.input-comp,
-.example-full-width {
-  width: 100%;
-
-  min-width: 0;
-}
-
-
-/* =========================================================
-   MATERIAL FORM FIELD
-========================================================= */
 
 mat-form-field {
   width: 100%;
+  min-width: 0;
+  --mat-form-field-container-height: 48px;
+  --mat-form-field-container-vertical-padding: 12px;
 }
 
-
-/* =========================================================
-   LABEL
-========================================================= */
-
-mat-label {
-  font-weight: 500;
-}
-
-
-/* =========================================================
-   SELECT
-========================================================= */
-
-mat-select {
-  width: 100%;
-}
-
-
-/* =========================================================
-   INPUT
-========================================================= */
-
-input {
-  width: 100%;
-}
-
-
-/* =========================================================
-   ERRORES
-========================================================= */
-
+/* El subscript dinámico de Material crece debajo del control, sin estirar sus vecinos. */
 mat-error {
-  font-size: 12px;
-
-  margin-top: 3px;
+  display: block;
+  padding-top: 5px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
-
-/* =========================================================
-   PROVEEDOR
-========================================================= */
-
-.input:first-child {
-  position: relative;
+@container (min-width: 480px) {
+  .col-1 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-
-
-/* =========================================================
-   FORMA DE PAGO
-========================================================= */
-
-.input-comp {
-  min-width: 0;
+@container (min-width: 720px) {
+  .col-1 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
-
-
-/* =========================================================
-   FECHAS
-========================================================= */
-
-.example-full-width {
-  min-width: 0;
+@container (min-width: 960px) {
+  .col-1:has(> :nth-child(7)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .col-1:has(> :nth-child(7)) > :nth-child(6) { grid-column: span 2; }
 }
-
-
-/* =========================================================
-   FECHA VENCIMIENTO
-========================================================= */
-
-mat-datepicker-toggle {
-  opacity: 0.85;
+@container (min-width: 1200px) {
+  .col-1:not(:has(> :nth-child(6))) { grid-template-columns: 1.5fr repeat(4, minmax(0, 1fr)); }
 }
-
-
-/* =========================================================
-   EFECTO AL ENFOCAR
-========================================================= */
-
-::ng-deep
-.mat-mdc-form-field.mat-focused
-.mat-mdc-text-field-wrapper {
-  transition:
-    box-shadow 0.2s ease;
-}
-
-
-/* =========================================================
-   SELECT OPTIONS
-========================================================= */
-
-::ng-deep
-.mat-mdc-option {
-  min-height: 44px;
-}
-
-
-/* =========================================================
-   RESPONSIVE 1100px
-========================================================= */
-
-@media (max-width: 1100px) {
-
-  .col-1 {
-    grid-template-columns:
-      repeat(2, minmax(220px, 1fr));
-  }
-
-}
-
-
-/* =========================================================
-   RESPONSIVE 750px
-========================================================= */
-
-@media (max-width: 750px) {
-
-  .col-1 {
-    grid-template-columns: 1fr;
-
-    gap: 8px;
-
-    padding: 18px;
-  }
-
-}
-
-
-/* =========================================================
-   RESPONSIVE 500px
-========================================================= */
-
-@media (max-width: 500px) {
-
-  .col-1 {
-    padding: 14px;
-
-    border-radius: 10px;
-  }
-
-  mat-form-field {
-    margin-bottom: 2px;
-  }
-
-}
-
-
-/* =========================================================
-   ANIMACIÓN SUAVE
-========================================================= */
-
-.col-1 {
-  animation: aparecerFormulario 0.2s ease-in-out;
-}
-
-@keyframes aparecerFormulario {
-
-  from {
-    opacity: 0;
-
-    transform: translateY(-4px);
-  }
-
-  to {
-    opacity: 1;
-
-    transform: translateY(0);
-  }
-
-}
+@media (max-width: 600px) { form { padding: 12px; } }

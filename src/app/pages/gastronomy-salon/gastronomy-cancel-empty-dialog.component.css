@@ -1,1 +1,1 @@
-mat-dialog-content{display:grid;gap:10px;min-width:360px}mat-form-field{width:100%}
+ h2[mat-dialog-title]{margin:0 -24px 16px;padding:18px 22px;color:#fff;background:linear-gradient(135deg,#39216d,#7955bb)}mat-dialog-content{display:grid;gap:10px;min-width:360px}mat-form-field{width:100%}@media(max-width:420px){mat-dialog-content{min-width:0}}

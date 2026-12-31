@@ -8,7 +8,7 @@
   flex-direction: column;
   overflow-y: auto;
   color: #392947;
-  background: #f7f5f9;
+  background: #fff;
 }
 .inventory-config > header {
   display: flex;
@@ -16,7 +16,7 @@
   gap: 13px;
   padding: 18px 22px;
   color: #fff;
-  background: linear-gradient(135deg, #492473, #7847b4);
+  background: linear-gradient(135deg, #39216d, #7955bb);
   position: sticky;
   top: 0;
   z-index: 3;
@@ -192,8 +192,8 @@
 .variants-table-card h3 { margin: 0 0 12px; color: #553473; font-size: 14px; }
 .variants-table-wrap { width: 100%; min-width: 0; overflow: visible; }
 .variants-table { width: 100%; max-width: none; table-layout: fixed; border-collapse: collapse; font-size: 12px; }
-.variants-table th { padding: 9px 8px; color: #65427f; background: #f4eff8; font-size: 10px; text-align: left; text-transform: uppercase; }
-.variants-table td { padding: 10px 8px; overflow-wrap: anywhere; border-bottom: 1px solid #eee8f1; color: #493755; vertical-align: middle; }
+.variants-table th { text-align: left; }
+.variants-table td { overflow-wrap: anywhere; vertical-align: middle; }
 .product-variants-table .combination-column { width: 22%; }
 .product-variants-table .sku-column { width: 9%; }
 .product-variants-table .barcode-column { width: 10%; }

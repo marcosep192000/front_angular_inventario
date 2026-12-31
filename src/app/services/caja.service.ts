@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { environments } from '../../environments/environments';
 import { Caja } from '../interfaces/Caja';
-import { Observable } from 'rxjs';
+import { Observable, Subject } from 'rxjs';
 import { cajaSaldoApertura } from '../interfaces/cajaSaldoApertura';
 import { detalleCajaTipoContado } from '../interfaces/detalleCajaTipoContado';
 import { CajaArqueo } from '../interfaces/caja-arqueo';
@@ -13,6 +13,9 @@ import { PuntoCaja } from '../interfaces/punto-caja';
 })
 export class CajaService {
   baseUrl = environments.baseURL;
+  private readonly refreshSource = new Subject<void>();
+  readonly refresh$ = this.refreshSource.asObservable();
+  notifyRefresh(): void { this.refreshSource.next(); }
   constructor(private httpClient: HttpClient) { }
 
   // Get all cajas
@@ -25,6 +28,9 @@ export class CajaService {
   getPuntosActivos(): Observable<PuntoCaja[]> {
     return this.httpClient.get<PuntoCaja[]>(`${this.baseUrl}puntos-caja/activos`);
   }
+  getPuntosCaja(): Observable<PuntoCaja[]> { return this.httpClient.get<PuntoCaja[]>(`${this.baseUrl}puntos-caja`); }
+  getConfiguracionPuntoCaja(id: number): Observable<{id:number;modalidad:'INDIVIDUAL'|'COMPARTIDA';turnosHabilitados:boolean}> { return this.httpClient.get<any>(`${this.baseUrl}puntos-caja/${id}/configuracion`); }
+  actualizarConfiguracionPuntoCaja(id: number, request: {modalidad:'INDIVIDUAL'|'COMPARTIDA';turnosHabilitados:boolean}): Observable<any> { return this.httpClient.put(`${this.baseUrl}puntos-caja/${id}/configuracion`, request); }
 
   getCajas(puntoCajaId?: number | null): Observable<Caja> {
     const query = puntoCajaId ? `?puntoCajaId=${puntoCajaId}` : '';
@@ -44,8 +50,9 @@ closeCaja(
     }
   );
 }
-getDetalleCajaContado():Observable<detalleCajaTipoContado[]>{
-  return this.httpClient.get<detalleCajaTipoContado[]>(`${this.baseUrl}cajas/contado`) ;
+getDetalleCajaContado(puntoCajaId?: number | null):Observable<detalleCajaTipoContado[]>{
+  const query = puntoCajaId ? `?puntoCajaId=${puntoCajaId}` : '';
+  return this.httpClient.get<detalleCajaTipoContado[]>(`${this.baseUrl}cajas/contado${query}`) ;
 }
 
 getArqueo(id: number) {

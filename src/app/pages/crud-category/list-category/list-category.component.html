@@ -6,14 +6,14 @@
   <section class="panel-categorias">
     <div class="barra-herramientas"><mat-form-field appearance="outline" class="buscador"><mat-icon matPrefix>search</mat-icon><mat-label>Buscar categoría</mat-label><input matInput type="search" placeholder="Nombre o descripción" (input)="applyFilter($event)"></mat-form-field></div>
     <div class="resumen-lista"><mat-icon>folder_open</mat-icon>{{ dataSource.filteredData.length }} categoría(s) disponibles</div>
-    <div class="tabla-contenedor"><table mat-table [dataSource]="dataSource" class="tabla-categorias">
+    <div class="tabla-contenedor ip-table-scroll"><table mat-table [dataSource]="dataSource" class="tabla-categorias ip-table">
       <ng-container matColumnDef="id"><th mat-header-cell *matHeaderCellDef>ID</th><td mat-cell *matCellDef="let e"><span class="codigo">#{{ e.id }}</span></td></ng-container>
       <ng-container matColumnDef="nameCategory"><th mat-header-cell *matHeaderCellDef>Categoría</th><td mat-cell *matCellDef="let e"><div class="categoria-nombre"><span>{{ e.nameCategory?.charAt(0) || '?' }}</span><strong>{{ e.nameCategory }}</strong></div></td></ng-container>
       <ng-container matColumnDef="descriptionCategory"><th mat-header-cell *matHeaderCellDef>Descripción</th><td mat-cell *matCellDef="let e">{{ e.descriptionCategory || 'Sin descripción' }}</td></ng-container>
-      <ng-container matColumnDef="Opciones"><th mat-header-cell *matHeaderCellDef>Acciones</th><td mat-cell *matCellDef="let e"><div class="acciones-fila"><button mat-icon-button type="button" class="accion-editar" matTooltip="Editar categoría" (click)="updateCategory(e.id)"><mat-icon>edit</mat-icon></button></div></td></ng-container>
+      <ng-container matColumnDef="Opciones"><th mat-header-cell *matHeaderCellDef>Acciones</th><td mat-cell *matCellDef="let e"><div class="acciones-fila ip-table-actions"><button mat-icon-button type="button" class="accion-editar ip-table-edit" matTooltip="Editar categoría" (click)="updateCategory(e.id)"><mat-icon>edit</mat-icon></button></div></td></ng-container>
       <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr><tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
       <tr class="mat-row sin-resultados" *matNoDataRow><td class="mat-cell" [attr.colspan]="displayedColumns.length"><mat-icon>search_off</mat-icon>No encontramos categorías para esa búsqueda.</td></tr>
     </table></div>
-    <mat-paginator [pageSizeOptions]="[5, 8, 10, 25]" showFirstLastButtons aria-label="Paginación de categorías"></mat-paginator>
+    <mat-paginator class="ip-table-paginator" [pageSizeOptions]="[5, 8, 10, 25]" showFirstLastButtons aria-label="Paginación de categorías"></mat-paginator>
   </section>
 </section>

@@ -60,6 +60,11 @@ export interface GymMembershipPayment { paymentId:number; membershipId:number; p
 export type MedioPago = 'EFECTIVO'|'TRANSFERENCIA'|'DEBITO'|'PAGO_CTA_CTE'|'CREDITO'|'MERCADO_PAGO'|'CHEQUE'|'CUENTA_CORRIENTE'|'OTRO';
 export interface GymMembershipRequest { planId:number; startDate?:string | null; }
 export interface GymMembershipPaymentRequest { amount:number; medioPago:MedioPago; reference?:string | null; observation?:string | null; }
+export interface GymMembershipPrepaymentRequest { periods:number; amount:number; medioPago:MedioPago; reference?:string | null; observation?:string | null; }
+export interface GymMembershipPrepayment { paymentId:number; referenceMembershipId:number; amount:number; medioPago:MedioPago; paidAt:string; movimientoId:number; creditedAmount:number; allocations:{membershipId:number;feeId:number;amount:number}[]; }
+export interface GymMembershipPrepaymentPreview { referenceMembershipId:number; periods:number; periodDetails:{membershipId:number|null;startDate:string;expiresAt:string;agreedPrice:number;paidAmount:number;remainingAmount:number;feeStatus:string;existing:boolean}[]; totalDue:number; finalExpiresAt:string; previousOutstandingAmount:number; eligible:boolean; conflict:string|null; }
+export interface GymCreditBalance { walletId:number|null; availableAmount:number; movementKind:'CREDIT'|'DEBIT'|null; movementId:number|null; }
+export interface GymCreditConsumptionRequest { amount:number; }
 export interface GymMembershipContractRequest { dueDate:string; }
 export interface GymAccessOverrideRequest { reason:string; durationMinutes:number; }
 export interface GymAccessOverride { overrideId:number; membershipId:number; reason:string; durationMinutes:number; revoked:boolean; }

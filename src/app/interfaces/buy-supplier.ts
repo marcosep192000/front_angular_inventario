@@ -45,5 +45,11 @@ export interface BuySupplier {
 
   observacionRedondeo?: string | null;
 
+  ajusteManualConfirmado?: boolean | null;
+
+  ajusteManualUsuarioId?: number | null;
+
+  ajusteManualClasificacion?: 'REDONDEO_MENOR' | 'MODERADA' | 'IMPORTANTE' | null;
+
   impuestos: ImpuestoFacturaProveedor[];
 }

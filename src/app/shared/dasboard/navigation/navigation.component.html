@@ -71,6 +71,8 @@
                     <button
                         mat-icon-button
                         type="button"
+                        class="logout-button"
+                        matTooltip="Cerrar sesión"
                         class="cloud-order-bell"
                         aria-label="Abrir pedidos online"
                         matTooltip="Pedidos online"
@@ -125,11 +127,7 @@
                         aria-label="Cerrar sesión"
                         (click)="logout()">
 
-                        <app-icon
-                            [iconSrc]="'assets/icons/power.png'"
-                            [iconAlt]="'Salir'"
-                            [size]="'30px'">
-                        </app-icon>
+                        <mat-icon aria-hidden="true">logout</mat-icon>
 
                     </button>
 

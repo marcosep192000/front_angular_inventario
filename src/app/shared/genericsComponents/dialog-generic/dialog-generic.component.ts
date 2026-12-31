@@ -14,7 +14,7 @@ import { IconComponent } from "../../dasboard/icon/icon.component";
 export class DialogGenericComponent {
   constructor(
     public dialogRef: MatDialogRef<DialogGenericComponent>,
-    @Inject(MAT_DIALOG_DATA) public data:{component:any,message:any,icon:any, data:any,state:any}) {    
+    @Inject(MAT_DIALOG_DATA) public data:{component:any,message:any,icon:any, data:any,state:any,details?: string[]}) {
   }
   onCancel(): void {
     this.dialogRef.close(false);

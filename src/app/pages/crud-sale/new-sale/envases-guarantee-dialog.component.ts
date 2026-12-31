@@ -1,0 +1,19 @@
+import { CommonModule } from '@angular/common';
+import { Component, Inject } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
+import { MatIconModule } from '@angular/material/icon';
+import { Tipo } from '../../envases/envases.service';
+
+@Component({standalone:true,imports:[CommonModule,FormsModule,MatDialogModule,MatButtonModule,MatFormFieldModule,MatInputModule,MatSelectModule,MatIconModule],template:`
+<section class="garantia"><header><mat-icon>account_balance_wallet</mat-icon><div><small>GARANTÍA REINTEGRABLE</small><h2>Cobrar garantía de envase</h2></div></header><mat-dialog-content><mat-form-field appearance="outline"><mat-label>Tipo de envase</mat-label><mat-select [(ngModel)]="typeId"><mat-option *ngFor="let t of data.tipos" [value]="t.id">{{t.name}}</mat-option></mat-select></mat-form-field><mat-form-field appearance="outline"><mat-label>Cantidad</mat-label><input matInput type="number" min="1" [(ngModel)]="quantity"></mat-form-field><div class="importe"><span>Valor unitario</span><strong>{{unitAmount | currency:'ARS'}}</strong><span>Importe total</span><strong>{{total | currency:'ARS'}}</strong></div><div class="person"><mat-form-field appearance="outline"><mat-label>Nombre</mat-label><input matInput [(ngModel)]="firstName"></mat-form-field><mat-form-field appearance="outline"><mat-label>Apellido</mat-label><input matInput [(ngModel)]="lastName"></mat-form-field></div><mat-form-field appearance="outline"><mat-label>Teléfono (opcional)</mat-label><input matInput [(ngModel)]="phone"></mat-form-field></mat-dialog-content><mat-dialog-actions align="end"><button mat-button mat-dialog-close>Cancelar</button><button mat-flat-button color="primary" [disabled]="!valid" (click)="accept()">Agregar a la venta</button></mat-dialog-actions></section>`,styles:[`.garantia{min-width:420px;max-width:95vw}.garantia header{display:flex;gap:12px;align-items:center;background:var(--ip-primary,#593484);color:white;padding:16px 20px}.garantia header div{flex:1}.garantia h2{margin:2px 0;font-size:19px}.garantia small{font-size:10px}.garantia mat-form-field{width:100%;margin-top:8px}.person{display:grid;grid-template-columns:1fr 1fr;gap:10px}.importe{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px;background:#f7f4fb;border-radius:9px}.importe strong{color:#593484;font-size:18px}@media(max-width:560px){.garantia{min-width:0}.person{grid-template-columns:1fr}}`]})
+export class EnvasesGuaranteeDialogComponent {
+  typeId?: number; quantity=1; firstName=''; lastName=''; phone='';
+  constructor(@Inject(MAT_DIALOG_DATA) public data:{tipos:Tipo[], initial?:any}, private ref:MatDialogRef<EnvasesGuaranteeDialogComponent>){const initial=data.initial; this.typeId=initial?.typeId ?? data.tipos[0]?.id; this.quantity=initial?.quantity ?? 1; const parts=String(initial?.reference||'').trim().split(/\s+/); this.firstName=parts.shift()||''; this.lastName=parts.join(' '); this.phone=initial?.phone||'';}
+  get type(){return this.data.tipos.find(t=>t.id===this.typeId)} get unitAmount(){return Number(this.type?.replacement_value||0)} get total(){return this.unitAmount*Math.max(0,Number(this.quantity)||0)} get valid(){return !!this.type && this.quantity>0 && this.unitAmount>=0}
+  accept(){if(this.valid && /^[0-9+()\- .]*$/.test(this.phone)){const reference=`${this.firstName.trim()} ${this.lastName.trim()}`.trim();this.ref.close({typeId:this.typeId,typeName:this.type?.name,quantity:Math.trunc(this.quantity),unitAmount:this.unitAmount,reference:reference||null,phone:this.phone.trim()||null});}}
+}

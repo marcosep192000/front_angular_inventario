@@ -1,0 +1,9 @@
+export interface SupplierReturnableDetail { invoiceDetailProviderId:number; productId:number; productName:string; presentationId?:number|null; variantId?:number|null; purchasedQuantity:number; returnedQuantity:number; availableQuantity:number; }
+export type SupplierReturnCreditApplicationPolicy = 'AUTO_ORIGEN' | 'DEJAR_DISPONIBLE';
+export interface SupplierReturnRequest { requestId:string; returnDate:string; reason:string; details:{invoiceDetailProviderId:number;quantity:number}[]; creditApplicationPolicy?:SupplierReturnCreditApplicationPolicy; }
+export interface SupplierReturnDetail {productName:string;presentationId?:number|null;variantId?:number|null;unit:string;quantity:number;totalAmount:number;}
+export interface SupplierReturn { id:number; internalNumber:string; invoiceProviderId:number; providerId:number; returnDate:string; netAmount:number; ivaAmount:number; totalAmount:number; status:string; creditApplicationPolicy?:SupplierReturnCreditApplicationPolicy; reason:string; details:SupplierReturnDetail[]; }
+export interface SupplierCreditBalance { supplierReturnId:number; internalNumber:string; invoiceProviderId:number; returnDate:string; generatedAmount:number; appliedAmount:number; availableAmount:number; }
+export interface SupplierCreditApplicationRequest { requestId:string; targetInvoiceProviderId:number; amount:number; applicationDate:string; }
+export interface SupplierCreditApplicationHistory { applicationId:number; supplierReturnId:number; targetInvoiceProviderId:number; applicationType:'AUTO_ORIGIN'|'MANUAL'; amount:number; applicationDate:string; }
+export interface SupplierCreditApplicationTargetHistory { applicationId:number; supplierReturnId:number; returnInternalNumber:string; sourceInvoiceProviderId:number; sourceInvoiceNumber:string; targetInvoiceProviderId:number; providerId:number; providerName:string; applicationType:'AUTO_ORIGIN'|'MANUAL'; amount:number; applicationDate:string; }

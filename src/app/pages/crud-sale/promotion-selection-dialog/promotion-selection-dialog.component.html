@@ -1,0 +1,13 @@
+<section class="promotion-dialog">
+  <header><div><p>INVENTARIO PIXELS</p><h2>Seleccionar promoción</h2><span>Elegí una promoción disponible para agregar a la venta.</span></div><button mat-icon-button type="button" aria-label="Cerrar" (click)="close()"><mat-icon>close</mat-icon></button></header>
+  <mat-dialog-content>
+    <mat-form-field appearance="outline"><mat-label>Buscar promoción</mat-label><input matInput cdkFocusInitial [(ngModel)]="query" autocomplete="off" placeholder="Nombre de la promoción" /><mat-icon matSuffix>search</mat-icon></mat-form-field>
+    <div class="promotion-list" *ngIf="promotions.length; else emptyPromotions">
+      <button type="button" class="promotion-card" *ngFor="let promotion of promotions; trackBy: trackPromotion" [disabled]="promotion.availability <= 0" (click)="select(promotion)">
+        <span class="promotion-icon"><mat-icon>redeem</mat-icon></span><span class="promotion-info"><strong>{{ promotion.name }}</strong><small>{{ promotion.availability > 0 ? promotion.availability + ' disponibles' : 'Sin stock' }}</small></span><span class="promotion-action"><b>{{ promotion.promotionalPrice | currency:'ARS' }}</b><span>Agregar <mat-icon>add</mat-icon></span></span>
+      </button>
+    </div>
+    <ng-template #emptyPromotions><p class="empty"><mat-icon>redeem</mat-icon>No hay promociones activas que coincidan.</p></ng-template>
+  </mat-dialog-content>
+  <mat-dialog-actions align="end"><button mat-stroked-button type="button" (click)="close()">Cerrar</button></mat-dialog-actions>
+</section>

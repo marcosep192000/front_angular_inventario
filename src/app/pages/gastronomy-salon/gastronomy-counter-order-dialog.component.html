@@ -1,5 +1,5 @@
 <section class="counter-order-dialog">
-  <h2 mat-dialog-title>{{ title }}</h2>
+  <header class="counter-order-dialog__header"><h2 mat-dialog-title>{{ title }}</h2><button mat-icon-button type="button" aria-label="Cerrar" (click)="cancel()" [disabled]="creating">×</button></header>
   <div mat-dialog-content class="counter-order-dialog__content">
     <section class="counter-order-dialog__group">
       <h3>Datos del cliente</h3>

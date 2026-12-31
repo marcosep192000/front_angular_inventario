@@ -1,3 +1,9 @@
+:host { display: block; width: min(650px, 94vw); max-width: 100%; overflow: hidden; border-radius: 16px; background: #fff; }
+form { display: flex; max-height: 88dvh; flex-direction: column; overflow: hidden; }
+.container__title { display: flex; align-items: flex-start; gap: 12px; padding: 20px 22px; color: #fff; background: linear-gradient(135deg, #39216d, #7955bb); }
+.title__color { flex: 1; margin: 0; color: #fff; }
+.header-close { border: 0; color: #fff; background: transparent; cursor: pointer; font-size: 25px; line-height: 1; }
+mat-dialog-content { overflow-x: hidden; overflow-y: auto; }
 .container {
   width: 550px;
   max-width: 100%;
@@ -18,9 +24,6 @@
   width: 100%;
 }
 
-.title__color {
-  color: white;
-}
 
 .loading {
   padding: 30px;

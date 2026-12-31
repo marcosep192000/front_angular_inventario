@@ -286,13 +286,6 @@ aside {
 .table-wrap table {
   min-width: 760px;
 }
-th {
-  color: var(--ip-muted);
-  background: var(--ip-bg);
-  font-size: 0.72rem;
-  font-weight: 750;
-  letter-spacing: 0.035em;
-}
 td {
   color: var(--ip-text);
   border-color: var(--ip-border);
@@ -655,7 +648,6 @@ td {
   padding: 9px 10px;
 }
 th {
-  font-size: 0.67rem;
   white-space: nowrap;
 }
 td {
@@ -701,9 +693,6 @@ tbody tr {
 }
 tbody tr.active {
   box-shadow: inset 3px 0 0 var(--ip-primary);
-}
-tbody tr:hover {
-  background: #f8f7fb;
 }
 .status,
 .statusstatus,

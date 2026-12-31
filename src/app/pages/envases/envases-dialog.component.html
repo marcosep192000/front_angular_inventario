@@ -1,0 +1,255 @@
+<header class="turno__header">
+  <div>
+    <small>ENVASES RETORNABLES</small>
+    <h2>{{ mode }}</h2>
+  </div>
+  <button
+    mat-icon-button
+    mat-dialog-close
+    [disabled]="saving"
+    aria-label="Cerrar diálogo"
+    matTooltip="Cerrar"
+  >
+    <mat-icon>close</mat-icon>
+  </button>
+</header>
+<mat-dialog-content class="turno__content">
+  <fieldset [disabled]="saving">
+    @if (mode === 'Nuevo préstamo') {
+      <mat-form-field appearance="outline" class="full"
+        ><mat-label>Responsable</mat-label>
+        <mat-select [(ngModel)]="source" (selectionChange)="changeSource()" [disabled]="saving || loading">
+          @if (api.permiso('CLIENTES_VER')) {
+            <mat-option value="cliente">Cliente registrado</mat-option>
+          }
+          <mat-option value="existente">Responsable existente</mat-option>
+          <mat-option value="nuevo">Nuevo consumidor final</mat-option>
+        </mat-select>
+      </mat-form-field>
+      @if (source === 'nuevo') {
+        <mat-form-field appearance="outline" class="full"
+          ><mat-label>Nombre, apodo o referencia</mat-label>
+          <input matInput [(ngModel)]="reference" required maxlength="200"
+        /></mat-form-field>
+        <mat-form-field appearance="outline" class="full"
+          ><mat-label>Teléfono (opcional)</mat-label
+          ><input matInput type="tel" [(ngModel)]="phone" maxlength="50"
+        /></mat-form-field>
+      } @else {
+        <mat-form-field appearance="outline" class="full"
+          ><mat-label>Nombre, apodo o teléfono</mat-label>
+          <input
+            matInput
+            [(ngModel)]="search"
+            (ngModelChange)="personId = undefined; clientId = undefined"
+          /><mat-icon matSuffix>search</mat-icon>
+        </mat-form-field>
+        @if (source === 'existente') {
+          <mat-form-field appearance="outline" class="full"
+            ><mat-label>Seleccionar responsable</mat-label>
+            <mat-select [(ngModel)]="personId" [disabled]="saving" required>
+              @for (p of people; track p.id) {
+                <mat-option [value]="p.id">{{ p.display_name }} · #{{ p.id }} {{ p.phone }}</mat-option>
+              } @empty {
+                <mat-option disabled>Sin coincidencias</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        } @else {
+          <mat-form-field appearance="outline" class="full"
+            ><mat-label>Seleccionar cliente</mat-label>
+            <mat-select [(ngModel)]="clientId" [disabled]="saving || loading" required>
+              @for (c of matches; track c.id) {
+                <mat-option [value]="c.id">{{ c.name }} {{ c.lastName }} · #{{ c.id }}</mat-option>
+              } @empty {
+                <mat-option disabled>Sin coincidencias</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        }
+      }
+    }
+    @if (mode === 'Registrar devolución') {
+      @if (!data.loan) {
+        <mat-form-field appearance="outline" class="full"
+          ><mat-label>Buscar responsable o envase</mat-label>
+          <input matInput [(ngModel)]="search" (ngModelChange)="loan = undefined" /><mat-icon matSuffix
+            >search</mat-icon
+          >
+        </mat-form-field>
+        <mat-form-field appearance="outline" class="full"
+          ><mat-label>Préstamo pendiente</mat-label>
+          <mat-select [(ngModel)]="loan" [disabled]="saving" required>
+            @for (l of loans; track l.loan_id) {
+              <mat-option [value]="l"
+                >#{{ l.loan_id }} · {{ l.display_name }} · {{ l.type_name }} ·
+                {{ l.loan_date | date: 'dd/MM/yyyy' }} ({{ l.pending }})</mat-option
+              >
+            } @empty {
+              <mat-option disabled>Sin coincidencias</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      }
+      @if (loan) {
+        <div class="full info">
+          <strong>{{ loan.display_name }} · {{ loan.type_name }}</strong>
+          <div>Préstamo #{{ loan.loan_id }} del {{ loan.loan_date | date: 'dd/MM/yyyy' }}</div>
+          <strong>Saldo pendiente: {{ loan.pending }}</strong>
+        </div>
+      }
+    }
+    @if (data.product) {
+      <strong class="full">{{ data.product.name }} · #{{ data.product.id }}</strong>
+      <mat-form-field appearance="outline" class="full"
+        ><mat-label>Presentación</mat-label>
+        <mat-select [(ngModel)]="presentationId" [disabled]="saving">
+          <mat-option [value]="0">Unidad base</mat-option>
+          @for (p of presentations; track p.id) {
+            <mat-option [value]="p.id" [disabled]="!p.active">{{ p.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    }
+    @if (data.product || mode === 'Nuevo préstamo') {
+      <mat-form-field appearance="outline" class="full"
+        ><mat-label>Tipo de envase</mat-label>
+        <mat-select [(ngModel)]="typeId" [disabled]="saving" required>
+          @for (t of activeTypes; track t.id) {
+            <mat-option [value]="t.id">{{ t.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      @if (!loading && !failed && !activeTypes.length) {
+        <p class="full">No hay tipos activos. Un administrador debe habilitarlos en Tipos de envases.</p>
+      }
+    }
+    @if (mode === 'Nuevo tipo' || mode === 'Editar tipo') {
+      <mat-form-field appearance="outline" class="full"
+        ><mat-label>Nombre</mat-label><input matInput required maxlength="120" [(ngModel)]="name"
+      /></mat-form-field>
+      <mat-form-field appearance="outline" class="full"
+        ><mat-label>Descripción (opcional)</mat-label
+        ><textarea matInput rows="2" maxlength="500" [(ngModel)]="description"></textarea>
+      </mat-form-field>
+      <mat-form-field appearance="outline"
+        ><mat-label>Valor de reposición</mat-label><span matTextPrefix>$ &nbsp;</span
+        ><input matInput type="number" min="0" step="0.01" [(ngModel)]="price"
+      /></mat-form-field>
+      <mat-form-field appearance="outline"
+        ><mat-label>Plazo (días)</mat-label><input matInput type="number" min="1" step="1" [(ngModel)]="days"
+      /></mat-form-field>
+      <mat-checkbox class="full" [(ngModel)]="active" [disabled]="saving">Tipo activo</mat-checkbox>
+    } @else {
+      <mat-form-field appearance="outline"
+        ><mat-label>Cantidad</mat-label>
+        <input
+          matInput
+          type="number"
+          required
+          min="1"
+          step="1"
+          [max]="loan?.pending ?? null"
+          [(ngModel)]="quantity"
+        />
+      </mat-form-field>
+      @if (mode === 'Nuevo préstamo') {
+        <mat-form-field appearance="outline"
+          ><mat-label>Fecha del préstamo</mat-label
+          ><input matInput type="date" required [max]="today" [(ngModel)]="date"
+        /></mat-form-field>
+      }
+      @if (loan) {
+        <button mat-stroked-button class="positivo" (click)="quantity = loan.pending">Devolver todo</button>
+        @if (quantity && quantity > loan.pending) {
+          <span class="full download-error" role="alert">La cantidad supera el saldo pendiente.</span>
+        }
+      }
+      @if (data.product) {
+        <mat-checkbox [(ngModel)]="active" [disabled]="saving">Asociación activa</mat-checkbox>
+        <div class="full ip-table-panel">
+          <div class="ip-table-summary">
+            <span class="ip-table-count">Asociaciones · {{ links.length }}</span>
+          </div>
+          <div class="ip-table-scroll">
+            <table class="ip-table" aria-label="Asociaciones del producto">
+              <thead>
+                <tr>
+                  <th>Envase</th>
+                  <th>Cantidad</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (link of links; track link.id) {
+                  <tr>
+                    <td>
+                      {{ link.type_name }}<br /><small>{{ presentation(link.presentation_id) }}</small>
+                      @if (!link.active) {
+                        <span class="ip-table-status ip-table-status--warning">Inactiva</span>
+                      }
+                    </td>
+                    <td>{{ link.quantity }}</td>
+                    <td>
+                      <div class="ip-table-actions">
+                        <button
+                          mat-icon-button
+                          class="ip-table-edit"
+                          matTooltip="Editar asociación"
+                          aria-label="Editar asociación"
+                          (click)="editLink(link)"
+                        >
+                          <mat-icon>edit</mat-icon>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="3" class="ip-table-empty">Sin asociaciones</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      }
+    }
+  </fieldset>
+  @if (loading) {
+    <p role="status">Cargando…</p>
+  }
+  @if (notice) {
+    <p role="status" class="ip-table-status ip-table-status--ok">{{ notice }}</p>
+  }
+  @if (error) {
+    <div class="download-error" role="alert">
+      {{ error }}
+      @if (failed) {
+        <button mat-button (click)="data.product ? loadLinks() : changeSource()">Reintentar</button>
+      }
+    </div>
+  }
+</mat-dialog-content>
+<mat-dialog-actions align="end" class="turno__actions">
+  <button mat-button mat-dialog-close [disabled]="saving">{{ data.product ? 'Cerrar' : 'Cancelar' }}</button>
+  <button
+    mat-raised-button
+    color="primary"
+    [class.positivo]="!!loan"
+    [disabled]="!valid || !api.activo()"
+    (click)="save()"
+  >
+    {{
+      saving
+        ? 'Guardando…'
+        : data.product
+          ? 'Guardar asociación'
+          : mode === 'Registrar devolución'
+            ? 'Confirmar devolución'
+            : mode === 'Nuevo préstamo'
+              ? 'Registrar préstamo'
+              : 'Guardar cambios'
+    }}
+  </button>
+</mat-dialog-actions>

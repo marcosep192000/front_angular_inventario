@@ -37,4 +37,23 @@ export interface ProductItemSale {
   /** Commercial quantity shown in the cart when the base unit is length. */
   cartQuantity?: number;
   cartUnitSymbol?: string;
+  tipoLinea?: 'PRODUCTO' | 'SERVICIO';
+  descuentoTipo?: 'PORCENTAJE' | 'IMPORTE_FIJO' | null;
+  descuentoValor?: number | null;
+  promotionActive?: boolean;
+  promotionDiscountType?: 'PORCENTAJE' | 'IMPORTE_FIJO' | null;
+  promotionDiscountValue?: number | null;
+  promotionStartsOn?: string | null;
+  promotionEndsOn?: string | null;
+  promotionDescription?: string | null;
+  promotionCashOnly?: boolean;
+  promotionScope?: 'PRODUCTO_COMPLETO' | 'PRESENTACION_ESPECIFICA' | null;
+  promotionPresentationId?: number | null;
+  promotionVariantId?: number | null;
+  compositePromotionRequestId?: number | null;
+  compositePromotionName?: string | null;
+  compositePromotionAvailability?: number | null;
+  compositePromotionCashOnly?: boolean;
+  /** Cantidad de componentes que el backend expandirá al cotizar esta línea. */
+  compositePromotionComponentCount?: number;
 }

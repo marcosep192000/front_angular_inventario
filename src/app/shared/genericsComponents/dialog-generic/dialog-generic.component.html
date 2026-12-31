@@ -11,6 +11,9 @@
 <mat-dialog-content>
     <div ><app-icon class="color-icon" [iconSrc]="'assets/icons/savings.png'" [size]="'24px'">
         </app-icon> {{data.message}}</div>
+    <ul *ngIf="data.details?.length">
+        <li *ngFor="let detail of data.details">{{ detail }}</li>
+    </ul>
    
 </mat-dialog-content>
 <mat-dialog-actions>

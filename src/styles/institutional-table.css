@@ -1,0 +1,88 @@
+/* Opt-in: valores tomados de list-product.component.css. No afecta tablas existentes. */
+.ip-table-panel {
+  overflow: hidden;
+  border: 1px solid #ebe7f2;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 10px 28px rgba(45, 35, 60, 0.08);
+}
+.ip-table-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  padding: 0 22px 15px;
+  color: #756b82;
+  font-size: 13px;
+}
+.ip-table-count { color: #542e93; font-weight: 700; }
+.ip-table-scroll { overflow-x: auto; border-top: 1px solid #eeeaf4; }
+.ip-table {
+  width: 100%;
+  font-family: Roboto, "Helvetica Neue", sans-serif;
+  font-size: 14px;
+}
+/* Material conserva las alturas y el espaciado de Productos. */
+.ip-table:not(.mat-mdc-table) { border-collapse: collapse; }
+:where(.ip-table:not(.mat-mdc-table)) > :is(thead, tbody, tfoot) > tr > :is(th, td) {
+  padding: 10px 12px;
+  border-bottom: 1px solid #f0edf4;
+}
+:where(.ip-table:not(.mat-mdc-table)) th { text-align: left; }
+table.ip-table th,
+.ip-product-list .ip-table th.mat-mdc-header-cell {
+  color: #665a74;
+  background: #faf8fd;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .45px;
+  text-transform: uppercase;
+}
+.ip-table td, .ip-product-list .ip-table td.mat-mdc-cell { color: #393042; border-bottom-color: #f0edf4; }
+.ip-table tr.mat-mdc-row, .ip-table tbody tr { transition: background .18s ease; }
+.ip-table tr.mat-mdc-row:hover, .ip-table tbody tr:hover { background: #fbf9fe; }
+table.ip-table .ip-table-amount, .ip-product-list .ip-table .ip-table-amount { text-align: right; font-variant-numeric: tabular-nums; }
+.ip-table-actions { display: flex; align-items: center; justify-content: center; gap: 4px; }
+.ip-table .ip-table-edit { color: #5c3a9b; background: #f0ebf9; }
+.ip-table .ip-table-delete { color: #bd3140; background: #fdecef; }
+.ip-table .ip-table-configure { color: #177054; background: #e9f7f1; }
+.ip-table .ip-table-edit:hover { background: #e2d6f4; }
+.ip-table .ip-table-delete:hover { background: #f9d9df; }
+.ip-table-status { display: inline-flex; align-items: center; gap: 5px; width: fit-content; padding: 5px 9px; border-radius: 14px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.ip-table-status--ok { color: #247243; background: #e8f5ec; }
+.ip-table-status--warning { color: #a85b00; background: #fff3df; }
+.ip-table-status--error { color: #b52a37; background: #fdebed; }
+.ip-table-empty { padding: 35px; color: #847a8f; text-align: center; }
+.ip-table-panel mat-paginator, mat-paginator.ip-table-paginator { border-top: 1px solid #eeeaf4; background: #fff; }
+mat-paginator.ip-table-paginator {
+  font-family: Roboto, "Helvetica Neue", sans-serif;
+  font-size: 12px;
+}
+.ip-table-actions mat-icon, .ip-table-status mat-icon {
+  flex-shrink: 0;
+}
+.ip-table-status mat-icon { width: 16px; height: 16px; font-size: 16px; }
+@media (max-width: 720px) {
+  .ip-table-summary { align-items: flex-start; flex-direction: column; gap: 6px; padding: 0 15px 14px; }
+}
+
+/* Listados Material con la estructura de Productos. Los tamaños de fila y
+   el padding de las celdas provienen del mismo tema de Angular Material. */
+.ip-product-list {
+  display: block;
+  min-width: 0;
+  margin-top: 16px;
+  padding-top: 18px;
+}
+.ip-product-list .ip-table-count { display: flex; align-items: center; gap: 7px; }
+.ip-product-list .ip-table-count mat-icon { width: 19px; height: 19px; font-size: 19px; }
+.ip-product-list .ip-table-scroll { max-height: none; overflow-x: auto; }
+.ip-product-list table.ip-table { min-width: 950px; }
+.ip-product-list .ip-table th.mat-mdc-header-cell { white-space: nowrap; }
+.ip-product-list .ip-table td.mat-mdc-cell { overflow-wrap: anywhere; }
+.ip-product-list .ip-table .ip-table-actions-header { text-align: center; }
+.ip-product-list .ip-table-price { color: #246b43; }
+.ip-product-list .ip-table-price, .ip-product-list .ip-table-date { white-space: nowrap; }
+.ip-product-list .ip-table-actions button { flex-shrink: 0; }
+.ip-product-list .ip-table .ip-table-empty { color: #847a8f; padding: 35px; text-align: center; }
+.ip-product-list .ip-table-empty mat-icon { vertical-align: middle; margin-right: 8px; color: #7653b5; }

@@ -10,6 +10,7 @@ import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 
 import { VerticalMenuComponent } from '../vertical-menu/vertical-menu.component';
 import { IconComponent } from '../icon/icon.component';
@@ -22,6 +23,7 @@ import { CloudOrderNotificationService } from '../../../services/cloud-order-not
 import { CloudOrderAlertMode } from '../../../services/cloud-order-notification.service';
 import { SpinnerComponent } from '../../spinner/spinner.component';
 import { SpinnerService } from '../../../services/spinner.service';
+import { LogoutConfirmDialogComponent } from '../../logout-confirm-dialog/logout-confirm-dialog.component';
 
 @Component({
     selector: 'app-navigation',
@@ -37,6 +39,7 @@ import { SpinnerService } from '../../../services/spinner.service';
         MatButtonModule,
         MatIconModule,
         MatTooltipModule,
+        MatDialogModule,
         VerticalMenuComponent,
         IconComponent
         ,LicenseBannerComponent,
@@ -72,6 +75,7 @@ export class NavigationComponent implements OnInit {
         private router: Router,
         private administracionService: AdministracionService,
         private uiRefresh: UiRefreshService,
+        private dialog: MatDialog,
         readonly cloudOrderNotifications: CloudOrderNotificationService
     ) { }
 
@@ -147,9 +151,13 @@ export class NavigationComponent implements OnInit {
     }
 
     logout(): void {
-
-        this.tokenService.logOut();
-
+        const username = this.tokenService.getUserName();
+        this.dialog.open(LogoutConfirmDialogComponent, { width: 'min(420px, calc(100vw - 32px))', autoFocus: false, panelClass: 'ip-logout-dialog' })
+            .afterClosed().subscribe(confirmed => {
+                if (!confirmed) return;
+                this.tokenService.logOut(false);
+                this.router.navigate(['/logout-goodbye'], { state: { username }, replaceUrl: true });
+            });
     }
 
     openCloudOrders(): void {

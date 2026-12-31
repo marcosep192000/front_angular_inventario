@@ -1,6 +1,7 @@
+import { EnvasesService } from '../../../pages/envases/envases.service';
 import { CommonModule } from '@angular/common';
 import { Component, Input, OnInit } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { RouterLink, RouterLinkActive } from '@angular/router';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatIconModule } from '@angular/material/icon';
 
@@ -17,6 +18,7 @@ import { LICENSE_USABLE } from '../../../interfaces/license';
     imports: [
         CommonModule,
         RouterLink,
+        RouterLinkActive,
         MatProgressSpinnerModule,
         MatIconModule,
         IconComponent
@@ -39,6 +41,7 @@ export class VerticalMenuComponent implements OnInit {
     licenseUsable = false;
 
     constructor(
+        readonly envases: EnvasesService,
         private tokenService: TokenService,
         private administracionService: AdministracionService,
         private licenseService: LicenseService,
@@ -61,6 +64,7 @@ export class VerticalMenuComponent implements OnInit {
 
     onOut(): void {
 
+        this.envases.consultar(false).subscribe();
         this.tokenService.logOut();
 
     }
@@ -97,8 +101,8 @@ export class VerticalMenuComponent implements OnInit {
 
     private cargarPerfilEmpresa(): void {
         this.administracionService.obtenerEmpresa().subscribe({
-            next: empresa => { this.businessType = empresa.businessType ?? null; this.businessSegment = empresa.businessSegment ?? null; },
-            error: () => { this.businessType = null; this.businessSegment = null; }
+            next: empresa => { this.businessType = empresa.businessType ?? null; this.envases.consultar(this.businessType === 'RETAIL').subscribe(); this.businessSegment = empresa.businessSegment ?? null; },
+            error: () => { this.envases.consultar(false).subscribe(); this.businessType = null; this.businessSegment = null; }
         });
     }
 

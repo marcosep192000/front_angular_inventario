@@ -11,7 +11,10 @@ export interface PagoCuentaCorrienteRequest {
   medioPago: MedioPagoCobro;
   monto: number;
   referencia?: string | null;
+  datosCheque?: import('./pago-ticket').DatosChequeTercero | null;
+  asignaciones?: AsignacionMedioCobroRequest[];
 }
+export interface AsignacionMedioCobroRequest { ticketId: number; monto: number; }
 
 export interface AplicacionCobroRequest {
   ticketId: number;
@@ -22,6 +25,7 @@ export interface CobroCuentaCorrienteRequest {
   pagos: PagoCuentaCorrienteRequest[];
   aplicaciones: AplicacionCobroRequest[];
   observacion?: string | null;
+  requestId?: string | null;
 }
 
 export interface CobroCuentaCorrienteResponse {

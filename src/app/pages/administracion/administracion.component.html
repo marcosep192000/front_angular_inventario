@@ -59,6 +59,21 @@
             <mat-form-field><mat-label>Tipo de negocio</mat-label><mat-select formControlName="businessType" (selectionChange)="alCambiarTipoNegocio()"><mat-option *ngFor="let type of businessTypes" [value]="type.value">{{ type.label }}</mat-option></mat-select></mat-form-field>
             <mat-form-field><mat-label>Rubro</mat-label><mat-select formControlName="businessSegment"><mat-option *ngFor="let segment of segmentosDisponibles" [value]="segment.value">{{ segment.label }}</mat-option></mat-select></mat-form-field>
           </div>
+          @if (empresaExiste && empresaForm.controls.businessType.value === 'RETAIL') {
+            <section class="form-section envases-form-section">
+              <h3><mat-icon>recycling</mat-icon> Control de envases retornables</h3>
+              @if (envases.error()) {
+                <button mat-button type="button" (click)="envases.consultar(true).subscribe()">No se pudo consultar. Reintentar</button>
+              } @else if (envases.disponible()) {
+                <div class="envases-configuracion">
+                  <div><strong>Control de envases retornables</strong><small>Los cambios se aplican inmediatamente y solo pueden realizarlos usuarios ADMIN.</small></div>
+                  <mat-slide-toggle color="primary" [checked]="envases.activo()" [disabled]="!esAdmin || guardandoEnvases" (change)="cambiarEnvases($event.checked)">
+                    {{guardandoEnvases ? 'Guardando…' : envases.activo() ? 'Habilitado' : 'Deshabilitado'}}
+                  </mat-slide-toggle>
+                </div>
+              }
+            </section>
+          }
         </section>
         <section class="form-section">
           <h3><mat-icon>location_on</mat-icon> Domicilio</h3>
@@ -278,9 +293,7 @@
                 *ngIf="fotosUsuarios[usuario.id]"
                 [src]="fotosUsuarios[usuario.id]"
                 alt="Foto"
-              /><span *ngIf="!fotosUsuarios[usuario.id]">{{
-                usuario.nombre.charAt(0)
-              }}</span>
+              /><span *ngIf="!fotosUsuarios[usuario.id]">{{ inicialUsuario(usuario) }}</span>
             </div>
             <div>
               <strong>{{ usuario.nombre }} {{ usuario.apellido }}</strong
@@ -320,6 +333,39 @@
           <p *ngIf="!usuarios.length">No hay usuarios registrados.</p>
         </section>
       </section></mat-tab
+    ><mat-tab label="Puntos de caja" [disabled]="!esAdmin"><section class="panel turnos-config">
+      <div class="panel-title"><h2>Gestionar turnos</h2><span>Configuración por punto de caja</span></div>
+      <mat-form-field appearance="outline"><mat-label>Punto de caja</mat-label><mat-select [(ngModel)]="puntoCajaSeleccionado" (selectionChange)="cargarConfiguracionTurnos()"><mat-option *ngFor="let punto of puntosCaja" [value]="punto.id">{{punto.nombre}}</mat-option></mat-select></mat-form-field>
+      <div *ngIf="puntoCajaSeleccionado" class="turnos-config-body">
+        <mat-slide-toggle [(ngModel)]="configuracionTurnos.turnosHabilitados" [disabled]="cajaAbiertaEnPunto">Gestionar turnos</mat-slide-toggle>
+        <mat-form-field appearance="outline"><mat-label>Modalidad</mat-label><mat-select [(ngModel)]="configuracionTurnos.modalidad" [disabled]="cajaAbiertaEnPunto"><mat-option value="INDIVIDUAL">Individual</mat-option><mat-option value="COMPARTIDA">Compartida</mat-option></mat-select></mat-form-field>
+        <div class="modalidad-explicacion"><p><strong>Individual:</strong> un único vendedor opera la caja y realiza el arqueo al cerrar.</p><p><strong>Compartida:</strong> varios vendedores pueden tener turno; cerrar uno no cierra la caja general.</p></div>
+        <p class="bloqueo" *ngIf="cajaAbiertaEnPunto"><mat-icon>lock</mat-icon> La configuración se bloquea mientras exista una caja abierta en este punto.</p>
+        <button mat-raised-button color="primary" type="button" [disabled]="cajaAbiertaEnPunto||guardandoTurnos" (click)="guardarConfiguracionTurnos()"><mat-icon>{{guardandoTurnos?'hourglass_top':'save'}}</mat-icon>{{guardandoTurnos?'Guardando…':'Guardar configuración'}}</button>
+      </div>
+    </section></mat-tab
+    ><mat-tab label="Notificaciones" *ngIf="esAdmin"><section class="panel telegram-panel" [formGroup]="telegramForm">
+      <div class="panel-title"><div><h2>Notificaciones Telegram</h2><small>Canal privado para el propietario.</small></div><span [class.saved]="tokenTelegramConfigurado"><mat-icon>{{tokenTelegramConfigurado?'verified':'info'}}</mat-icon>{{tokenTelegramConfigurado?'Configuración guardada':'Sin token guardado'}}</span></div>
+      <div class="telegram-grid">
+        <div class="telegram-card"><div class="telegram-card-title"><mat-icon>smart_toy</mat-icon><div><h3>Configuración Telegram</h3><p>El token guardado nunca se muestra.</p></div></div>
+          <mat-slide-toggle formControlName="habilitado">Activar Telegram</mat-slide-toggle>
+          <mat-form-field appearance="outline"><mat-label>Bot Token</mat-label><input matInput type="password" autocomplete="new-password" formControlName="token" placeholder="{{tokenTelegramConfigurado?'Dejar vacío para conservar':'Token de BotFather'}}"><mat-hint *ngIf="tokenTelegramConfigurado">Dejá vacío para conservar el token actual.</mat-hint></mat-form-field>
+          <mat-form-field appearance="outline"><mat-label>Chat ID del propietario</mat-label><input matInput formControlName="chatId" autocomplete="off"></mat-form-field>
+        </div>
+        <div class="telegram-card"><div class="telegram-card-title"><mat-icon>notifications_active</mat-icon><div><h3>Notificaciones</h3><p>Elegí qué eventos enviar.</p></div></div>
+          <mat-slide-toggle formControlName="enviarCierreCaja">Cierre de caja con PDF</mat-slide-toggle><mat-slide-toggle formControlName="enviarCierreTurno">Cierre de turno con PDF</mat-slide-toggle><mat-slide-toggle formControlName="enviarBajoStock">Alertas de bajo stock</mat-slide-toggle>
+          <mat-form-field appearance="outline"><mat-label>Frecuencia de alertas de bajo stock</mat-label><input matInput type="number" formControlName="frecuenciaBajoStockMinutos" min="5" max="10080"><span matTextSuffix>min</span><mat-hint>Entre 5 y 10.080 minutos.</mat-hint></mat-form-field>
+        </div>
+      </div>
+      <div class="telegram-actions"><button mat-raised-button color="primary" type="button" [disabled]="guardandoTelegram||cargandoTelegram" (click)="guardarTelegram()"><mat-icon>{{guardandoTelegram?'hourglass_top':'save'}}</mat-icon>{{guardandoTelegram?'Guardando…':'Guardar configuración'}}</button><button mat-stroked-button type="button" [disabled]="probandoTelegram||!telegramForm.controls.habilitado.value" (click)="probarTelegram()"><mat-icon>{{probandoTelegram?'hourglass_top':'wifi_tethering'}}</mat-icon>Probar conexión</button><span class="connection-status success" *ngIf="pruebaTelegram==='ok'"><mat-icon>check_circle</mat-icon>Conexión exitosa</span><span class="connection-status error" *ngIf="pruebaTelegram==='error'"><mat-icon>error</mat-icon>Error de conexión</span></div>
+      <div class="telegram-help"><div><mat-icon>terminal</mat-icon><div><h3>Consultas remotas</h3><code>/start</code><code>/stock</code><code>/bajostock</code><code>/ayuda</code></div></div><p>Creá el bot desde <strong>BotFather</strong>, guardá el token solo aquí y enviá un mensaje privado al bot. Usá el Chat ID de ese chat privado; no lo compartas ni lo cargues en grupos.</p></div>
+    </section></mat-tab
+    ><mat-tab label="Respaldos" *ngIf="esAdmin"><section class="panel">
+      <div class="panel-title"><div><h2>Respaldos de base de datos</h2><span>Generados con pg_dump y verificados antes de conservarse.</span></div><button mat-raised-button color="primary" type="button" [disabled]="creandoBackup" (click)="crearBackup()"><mat-icon>{{creandoBackup?'hourglass_top':'backup'}}</mat-icon>{{creandoBackup?'Creando respaldo…':'Crear respaldo ahora'}}</button></div>
+      <p *ngIf="cargandoBackups">Cargando respaldos…</p><p *ngIf="!cargandoBackups&&!backups.length">No hay respaldos diarios disponibles.</p>
+      <table class="ip-table" *ngIf="backups.length"><thead><tr><th>Archivo</th><th>Fecha</th><th>Tamaño</th><th>SHA-256</th><th></th></tr></thead><tbody><tr *ngFor="let backup of backups"><td>{{backup.name}}</td><td>{{backup.createdAt|date:'dd/MM/yyyy HH:mm'}}</td><td>{{backup.size / 1024 / 1024 | number:'1.1-1'}} MB</td><td><code>{{backup.sha256}}</code></td><td><button mat-button type="button" (click)="descargarBackup(backup)"><mat-icon>download</mat-icon>Descargar</button></td></tr></tbody></table>
+      <p>La retención diaria y la exclusión de ejecuciones simultáneas se aplican desde el script de respaldo.</p>
+    </section></mat-tab
     ></mat-tab-group
   >
 </section>

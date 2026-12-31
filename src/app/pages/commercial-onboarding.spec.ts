@@ -22,6 +22,8 @@ describe('onboarding comercial', () => {
     token.getDefaultRoute.and.returnValue('/dashboard');
     access.login.and.returnValue(of({ accessToken: 'access', username: 'admin', authorities: [], permissions: [] } as any));
     license.obtenerEstado.and.returnValue(of(validLicense));
+    router.navigate.and.returnValue(Promise.resolve(true));
+    router.navigateByUrl.and.returnValue(Promise.resolve(true));
     TestBed.configureTestingModule({ imports: [LoginComponent], providers: [FormBuilder, { provide: AccessoService, useValue: access }, { provide: Router, useValue: router }, { provide: TokenService, useValue: token }, { provide: LicenseService, useValue: license }] });
     const component = TestBed.createComponent(LoginComponent).componentInstance;
 

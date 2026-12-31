@@ -88,6 +88,13 @@
 
 }
 
+.menu-item.menu-active > .menu-title,
+.submenu-item.active{
+
+    background:rgba(229,185,104,.18);
+
+}
+
 .menu-title span{
 
     font-size:15px;

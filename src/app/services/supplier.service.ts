@@ -3,7 +3,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 
 import { environments } from '../../environments/environments';
 import { catchError, Observable, Subject, tap, throwError } from 'rxjs';
-import { Supplier } from '../interfaces/supplier';
+import { Supplier, SupplierDeletionImpact } from '../interfaces/supplier';
 
 @Injectable({
   providedIn: 'root',
@@ -52,6 +52,10 @@ export class SupplierService {
   deleteSupplier(id: number): Observable<Supplier> {
     return this.http.delete<Supplier>(`${this.base}provider/deleted/${id}`)
       .pipe(tap(() => this.suppliersChangedSubject.next()));
+  }
+
+  getDeletionImpact(id: number): Observable<SupplierDeletionImpact> {
+    return this.http.get<SupplierDeletionImpact>(`${this.base}provider/${id}/deletion-impact`);
   }
 
   getPayMethod(): Observable<string[]> {

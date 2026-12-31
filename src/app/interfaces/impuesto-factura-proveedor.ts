@@ -4,7 +4,7 @@ export interface ImpuestoFacturaProveedor {
 
   descripcion: string | null;
 
-  porcentaje: number;
+  porcentaje: number | null;
 
   baseImponible?: number;
 

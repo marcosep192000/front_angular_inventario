@@ -8,3 +8,13 @@ export interface Supplier {
   email: string;
 }
 
+export interface SupplierDeletionImpact {
+  providerId: number;
+  providerName: string;
+  associatedProducts: number;
+  exclusiveProducts: number;
+  sharedProducts: number;
+  purchaseInvoices: number;
+  operation: 'BAJA_LOGICA';
+}
+

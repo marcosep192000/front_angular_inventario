@@ -12,11 +12,6 @@
   margin-top: 10px;
 }
 
-.styled-table th, .styled-table td {
-  padding: 8px 12px;
-  border: 1px solid #ddd;
-}
-
 button {
   margin-top: 20px;
   padding: 10px 20px;

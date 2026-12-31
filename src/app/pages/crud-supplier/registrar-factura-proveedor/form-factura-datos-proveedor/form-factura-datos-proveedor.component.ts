@@ -1,3 +1,4 @@
+import { ImporteArgentinoDirective } from '../importe-argentino.directive';
 import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -85,7 +86,7 @@ const CUSTOM_DATE_FORMATS = {
 
   standalone: true,
 
-  imports: [
+  imports: [ImporteArgentinoDirective,
 
     CommonModule,
 
@@ -170,6 +171,14 @@ export class FormFacturaDatosProveedorComponent
   suppliers: Supplier[] = [];
 
   paymentTermsList: string[] = [];
+
+  @Input() mostrarMotivo = false;
+
+  nombreFormaPago(valor: string): string {
+    if (valor === 'CTA_CTE') return 'Cuenta corriente';
+    const nombre = valor.replace(/_/g, ' ').toLocaleLowerCase('es-AR');
+    return nombre.charAt(0).toUpperCase() + nombre.slice(1);
+  }
 
   selectedPaymentTerm = '';
 
@@ -269,7 +278,7 @@ export class FormFacturaDatosProveedorComponent
         ],
 
         observacionRedondeo: [
-          'Ajuste para coincidir con la factura física',
+          '',
         ],
 
         invoiceDetailsProviders: [
@@ -376,8 +385,8 @@ export class FormFacturaDatosProveedorComponent
         ?.value;
 
 
-    this.selectedPaymentTerm =
-      condicion ?? '';
+    if (this.selectedPaymentTerm === condicion) return;
+    this.selectedPaymentTerm = condicion ?? '';
 
 
     // --------------------------------------------------------
@@ -565,7 +574,7 @@ export class FormFacturaDatosProveedorComponent
       montoTotal: 0,
 
       observacionRedondeo:
-        'Ajuste para coincidir con la factura física',
+        '',
 
       invoiceDetailsProviders: [],
     });

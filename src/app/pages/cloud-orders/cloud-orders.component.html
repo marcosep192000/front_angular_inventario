@@ -38,14 +38,14 @@
     </div>
     <p *ngIf="loading">Cargando pedidos…</p>
     <div class="layout">
-      <div class="table-wrap">
-        <table>
+      <div class="table-wrap ip-table-panel ip-table-scroll">
+        <table class="ip-table">
           <thead>
             <tr>
               <th>Número</th>
               <th>Fecha</th>
               <th>Cliente</th>
-              <th>Total</th>
+              <th class="ip-table-amount">Total</th>
               <th>Estado pedido</th>
               <th>Facturación</th>
               <th>Estado Cloud</th>
@@ -64,7 +64,7 @@
               <td>
                 {{ o.customerName }}<small>{{ o.customerPhone }}</small>
               </td>
-              <td>{{ o.total | currency: "ARS" }}</td>
+              <td class="ip-table-amount">{{ o.total | currency: "ARS" }}</td>
               <td>
                 <span class="statusstatus" [attr.data-status]="o.status">{{
                   label(o.status)
@@ -84,7 +84,7 @@
             </tr>
           </tbody>
         </table>
-        <mat-paginator
+        <mat-paginator class="ip-table-paginator"
           [length]="total"
           [pageIndex]="page"
           [pageSize]="size"

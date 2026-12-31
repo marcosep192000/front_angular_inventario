@@ -1,0 +1,3 @@
+import { Injectable } from '@angular/core'; import { HttpClient } from '@angular/common/http'; import { Observable } from 'rxjs'; import { environments } from '../../environments/environments';
+export interface BackupFile { name:string; size:number; createdAt:string; sha256:string; }
+@Injectable({providedIn:'root'}) export class BackupAdminService { private readonly url=`${environments.baseURL}admin/backups`; constructor(private readonly http:HttpClient){} list():Observable<BackupFile[]>{return this.http.get<BackupFile[]>(this.url);} create():Observable<BackupFile>{return this.http.post<BackupFile>(this.url,{});} download(name:string):Observable<Blob>{return this.http.get(`${this.url}/${encodeURIComponent(name)}`,{responseType:'blob'});} }

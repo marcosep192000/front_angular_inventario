@@ -1,1 +1,34 @@
-:host{display:block}.ventas-dialogo{width:min(1000px,94vw);overflow:hidden;border-radius:16px;background:#fff}.ventas-dialogo header{display:flex;align-items:flex-start;justify-content:space-between;padding:20px 22px;color:#fff;background:linear-gradient(135deg,#39216d,#7955bb)}.ventas-dialogo header>div{display:flex;gap:12px}.ventas-dialogo header mat-icon{font-size:32px;width:32px;height:32px}.ventas-dialogo header button{color:#fff}.ventas-dialogo p,.ventas-dialogo h2,.ventas-dialogo span{margin:0}.ventas-dialogo p{font-size:.68rem;font-weight:800;letter-spacing:.1em}.ventas-dialogo h2{margin:3px 0;font-size:1.3rem}.ventas-dialogo span{font-size:.8rem;opacity:.85}.ventas-dialogo main{padding:18px}.metricas{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}.metricas article{padding:14px;border:1px solid #e6dff1;border-radius:12px;background:#fbfaff}.metricas span{color:#786e87;font-size:.76rem}.metricas strong{display:block;margin-top:5px;color:#41276a;font-size:1.12rem}.tabla{max-height:390px;overflow:auto;border:1px solid #e4deec;border-radius:10px}.tabla table{width:100%;border-collapse:collapse}.tabla th{padding:11px;background:#f3eff9;color:#54358a;text-align:left;font-size:.76rem}.tabla td{padding:10px;border-top:1px solid #eee9f4;font-size:.82rem}.tabla small{display:block;margin-top:3px;color:#7c7289}.pagos-venta{display:grid;gap:4px}.pagos-venta span{display:flex;justify-content:space-between;gap:12px;white-space:nowrap}.pagos-venta strong{color:#50317f}.sin-ventas,.cargando{padding:28px;text-align:center;color:#786e87}.cargando mat-icon{vertical-align:middle;margin-right:7px}.ventas-dialogo footer{padding:14px 22px;text-align:right;border-top:1px solid #eee9f4}@media(max-width:700px){.metricas{grid-template-columns:1fr}.tabla table{min-width:690px}}
+:host { display: block; }
+.ventas-dialogo { width: 100%; overflow: hidden; border-radius: 16px; background: #fff; }
+.ventas-dialogo header { display: flex; align-items: flex-start; justify-content: space-between; padding: 20px 22px; color: #fff; background: linear-gradient(135deg, #39216d, #7955bb); }
+.ventas-dialogo header > div { display: flex; min-width: 0; gap: 12px; }
+.ventas-dialogo header mat-icon { width: 32px; height: 32px; font-size: 32px; flex: 0 0 auto; }
+.ventas-dialogo header button { color: #fff; flex: 0 0 auto; }
+.ventas-dialogo p, .ventas-dialogo h2, .ventas-dialogo span { margin: 0; }
+.ventas-dialogo p { font-size: .68rem; font-weight: 800; letter-spacing: .1em; }
+.ventas-dialogo h2 { margin: 3px 0; font-size: 1.3rem; }
+.ventas-dialogo header span { display: block; min-width: 0; font-size: .8rem; opacity: .85; }
+.ventas-dialogo main { max-height: calc(90dvh - 150px); overflow-y: auto; padding: 18px; }
+.metricas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.metricas article { min-width: 0; padding: 14px; border: 1px solid #e6dff1; border-radius: 12px; background: #fbfaff; }
+.metricas span { color: #786e87; font-size: .76rem; }
+.metricas strong { display: block; margin-top: 5px; color: #41276a; font-size: 1.12rem; }
+.metricas strong.negativo { color: #b42318; }
+.tabla { overflow-x: auto; border: 1px solid #e4deec; border-radius: 10px; }
+.tabla table { width: 100%; min-width: 974px; border-collapse: collapse; table-layout: fixed; }
+.col-factura { width: 190px; } .col-cliente { width: 200px; } .col-pagos { width: 300px; } .col-total { width: 130px; } .col-acciones { width: 154px; }
+.tabla th { text-align: left; }
+.tabla td { min-width: 0; padding: 8px 10px; overflow-wrap: anywhere; border-top: 1px solid #eee9f4; font-size: .82rem; vertical-align: top; }
+.tabla th.importe, .tabla td.importe { text-align: right; }
+.acciones-encabezado { min-width: 154px; text-align: center; }
+.tabla small { display: block; margin-top: 3px; color: #7c7289; }
+.pagos-venta { display: grid; min-width: 0; gap: 3px; }
+.pagos-venta > span { display: flex; align-items: baseline; justify-content: space-between; min-width: 0; gap: 12px; opacity: 1; }
+.pagos-venta > span strong { min-width: 0; color: #50317f; overflow-wrap: anywhere; }
+.pagos-venta b, .importe { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.acciones-fila { display: flex; min-width: 132px; justify-content: flex-end; gap: 6px; white-space: nowrap; }
+.sin-ventas, .cargando { padding: 28px; text-align: center; color: #786e87; }
+.cargando mat-icon { margin-right: 7px; vertical-align: middle; }
+.ventas-dialogo footer { padding: 14px 22px; text-align: right; border-top: 1px solid #eee9f4; }
+@media (max-width: 900px) { .ventas-dialogo main { padding: 14px; } .metricas { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tabla table { min-width: 974px; } }
+@media (max-width: 700px) { .ventas-dialogo { border-radius: 12px; } .ventas-dialogo header { padding: 16px; } .ventas-dialogo main { max-height: calc(90dvh - 132px); padding: 12px; } .metricas { grid-template-columns: 1fr; } .tabla { max-height: none; overflow: visible; border: 0; } .tabla table, .tabla tbody, .tabla tr, .tabla td { display: block; width: 100%; min-width: 0; } .tabla colgroup, .tabla thead { display: none; } .tabla tr { margin-bottom: 12px; padding: 10px; border: 1px solid #e4deec; border-radius: 10px; } .tabla td { display: grid; grid-template-columns: minmax(92px, 38%) minmax(0, 1fr); gap: 10px; padding: 7px 0; border: 0; } .tabla td::before { content: attr(data-label); color: #6d5a87; font-size: .72rem; font-weight: 700; } .tabla td:last-child { grid-template-columns: 1fr; } .tabla td:last-child::before { display: none; } .acciones-fila { justify-content: flex-start; } .pagos-venta { grid-column: 2; } .ventas-dialogo footer { padding: 12px 16px; } }

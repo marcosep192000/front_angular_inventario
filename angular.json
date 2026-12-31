@@ -38,6 +38,7 @@
             "styles": [
               "@angular/material/prebuilt-themes/deeppurple-amber.css",
               "src/styles.css",
+              "src/styles/institutional-table.css",
               "node_modules/ngx-toastr/toastr.css"
             ],
             "scripts": [],
@@ -83,7 +84,8 @@
               "buildTarget": "inventarioPixels:build:production"
             },
             "development": {
-              "buildTarget": "inventarioPixels:build:development"
+              "buildTarget": "inventarioPixels:build:development",
+              "proxyConfig": "proxy.conf.json"
             }
           },
           "defaultConfiguration": "development"

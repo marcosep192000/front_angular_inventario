@@ -10,6 +10,7 @@ describe('presentación de atributos de variante', () => {
   it('conserva clave, valor y cantidad en el carrito', () => {
     const sale: any = Object.create(NewSaleComponent.prototype);
     sale.products = [];
+    sale.descuentosLinea = new Map();
     sale.toastr = jasmine.createSpyObj('toast', ['warning']);
     sale.agregarProductoConfigurado(
       { id: 1, name: 'Producto', availableStock: 2 },

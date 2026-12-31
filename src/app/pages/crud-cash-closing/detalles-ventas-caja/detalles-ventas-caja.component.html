@@ -8,23 +8,23 @@
     <ng-container *ngIf="!cargando">
       <div class="metricas">
         <article><span>Total vendido</span><strong>{{ totalVentas | currency:'ARS' }}</strong></article>
-        <article><span>Ganancia total</span><strong>{{ totalGanancia | currency:'ARS' }}</strong></article>
-        <article><span>Margen total</span><strong>{{ porcentajeGanancia | number:'1.1-2' }}%</strong></article>
+        <article><span>Ganancia total</span><strong [class.negativo]="esNegativo(totalGanancia)">{{ totalGanancia | currency:'ARS' }}</strong></article>
+        <article><span>Margen total</span><strong [class.negativo]="esNegativo(porcentajeGanancia)">{{ porcentajeGanancia | number:'1.1-2' }}%</strong></article>
+        <article><span>Vendido en Cta. Cte.</span><strong>{{ totalFinanciado | currency:'ARS' }}</strong></article>
       </div>
-      <div class="tabla" *ngIf="ventas.length; else sinVentas">
-        <table><thead><tr><th>Fecha</th><th>Factura</th><th>Cliente</th><th>Forma de pago</th><th>Total</th><th>Ganancia</th><th></th></tr></thead>
+      <p *ngIf="errorCarga" class="sin-ventas">{{ errorCarga }}</p>
+      <div class="tabla" *ngIf="!errorCarga && ventas.length; else sinVentas">
+        <table class="ip-table"><colgroup><col class="col-factura"><col class="col-cliente"><col class="col-pagos"><col class="col-total"><col class="col-acciones"></colgroup><thead><tr><th>Factura</th><th>Cliente</th><th>Forma de pago</th><th class="importe">Total</th><th class="acciones-encabezado">ACCIONES</th></tr></thead>
           <tbody><tr *ngFor="let venta of ventas">
-            <td>{{ venta.movimiento.fechaHora | date:'short' }}</td>
-            <td><strong>{{ venta.ticket?.numero || numeroFactura(venta.movimiento) }}</strong><small>{{ venta.ticket?.tipoDocumento || 'Venta' }}</small></td>
-            <td><strong>{{ nombreCliente(venta.cliente) }}</strong><small>{{ venta.cliente?.cuit || 'CUIT no informado' }}</small></td>
-            <td><div class="pagos-venta"><span *ngFor="let pago of pagosVisibles(venta)"><strong>{{ pago.medio }}</strong> {{ pago.monto | currency:'ARS' }}</span></div></td>
-            <td>{{ (venta.ticket?.total ?? venta.montoCaja) | currency:'ARS' }}</td>
-            <td>{{ ganancia(venta.ticket) | currency:'ARS' }}</td>
-            <td><div class="acciones-fila"><button mat-icon-button class="accion-imprimir" matTooltip="Reimprimir comprobante" [disabled]="!venta.ticket?.id" (click)="reimprimir(venta)"><mat-icon>print</mat-icon></button><button mat-icon-button class="accion-ver" matTooltip="Ver detalle completo" (click)="verDetalle(venta)"><mat-icon>visibility</mat-icon></button></div></td>
+            <td data-label="Factura"><strong>{{ venta.ticket?.numero || numeroFactura(venta.movimiento) }}</strong><small>{{ venta.ticket?.modoFacturacion === 'INTERNA' ? 'Comprobante interno' : (venta.ticket?.tipoDocumento || 'Venta') }} · {{ fechaRegistro(venta) | date:'short' }}</small></td>
+            <td data-label="Cliente"><strong>{{ nombreCliente(venta.cliente) }}</strong><small>{{ venta.cliente?.cuit || 'CUIT no informado' }}</small></td>
+            <td data-label="Forma de pago"><div class="pagos-venta"><span *ngFor="let pago of pagosVisibles(venta)"><strong>{{ pago.medio }}</strong><b>{{ pago.monto | currency:'ARS' }}</b></span></div></td>
+            <td data-label="Total" class="importe">{{ (venta.ticket?.total ?? venta.montoCaja) | currency:'ARS' }}</td>
+            <td data-label="Acciones"><div class="acciones-fila ip-table-actions"><button mat-icon-button matTooltip="Registrar devolución" [disabled]="!venta.ticket?.id" (click)="registrarDevolucion(venta)"><mat-icon>assignment_return</mat-icon></button><button mat-icon-button class="accion-imprimir" matTooltip="Reimprimir comprobante" [disabled]="!venta.ticket?.id" (click)="reimprimir(venta)"><mat-icon>print</mat-icon></button><button mat-icon-button class="accion-ver" matTooltip="Ver detalle completo" (click)="verDetalle(venta)"><mat-icon>visibility</mat-icon></button></div></td>
           </tr></tbody>
         </table>
       </div>
-      <ng-template #sinVentas><p class="sin-ventas">No se registraron facturas de venta en la caja actual.</p></ng-template>
+      <ng-template #sinVentas><p *ngIf="!errorCarga" class="sin-ventas">No se registraron facturas de venta en la caja actual.</p></ng-template>
     </ng-container>
   </main>
   <footer><button mat-raised-button color="primary" type="button" (click)="cerrar()">Cerrar</button></footer>

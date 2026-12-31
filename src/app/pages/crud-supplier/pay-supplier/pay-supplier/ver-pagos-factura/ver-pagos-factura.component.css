@@ -89,6 +89,16 @@
   color: #218739;
 }
 
+.resumen-card.credito {
+  background: #f3edff;
+  border-color: #d8c7f5;
+}
+
+.resumen-card.credito strong,
+.resumen-card.estado-cancelacion strong {
+  color: #5d35a8;
+}
+
 .resumen-card.saldo {
   background: #fff8ed;
   border-color: #ffdca8;

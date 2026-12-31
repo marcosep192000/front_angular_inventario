@@ -53,9 +53,16 @@
       </div>
 
       <div class="resumen-card pagado">
-        <span>Total pagado</span>
+        <span>Pagos aplicados</span>
         <strong>
           {{ totalPagado | currency:'ARS':'symbol':'1.2-2' }}
+        </strong>
+      </div>
+
+      <div class="resumen-card credito">
+        <span>Créditos aplicados</span>
+        <strong>
+          {{ creditoAplicado | currency:'ARS':'symbol':'1.2-2' }}
         </strong>
       </div>
 
@@ -69,6 +76,16 @@
       <div class="resumen-card cantidad">
         <span>Cantidad de pagos</span>
         <strong>{{ cantidadPagos }}</strong>
+      </div>
+
+      <div class="resumen-card cantidad">
+        <span>Aplicaciones de crédito</span>
+        <strong>{{ cantidadAplicacionesCredito }}</strong>
+      </div>
+
+      <div class="resumen-card estado-cancelacion">
+        <span>Estado de cancelación</span>
+        <strong>{{ estadoCancelacion }}</strong>
       </div>
 
     </section>
@@ -87,7 +104,7 @@
       </div>
 
 
-      <div class="sin-pagos" *ngIf="pagos.length === 0">
+      <div class="sin-pagos" *ngIf="pagos.length === 0 && aplicacionesCredito.length === 0">
 
         <mat-icon>payments</mat-icon>
 
@@ -95,6 +112,7 @@
 
         <p>
           Esta factura todavía no tiene pagos asociados.
+          <ng-container *ngIf="creditoAplicado > 0"> Fue saldada total o parcialmente mediante créditos aplicados.</ng-container>
         </p>
 
       </div>
@@ -154,8 +172,13 @@
           <div class="pago-info">
 
             <div>
-              <span>Tipo de pago</span>
-              <strong>{{ pago.tipoPago || '-' }}</strong>
+              <span>Condición comercial</span>
+              <strong>{{ condicionComercial() }}</strong>
+            </div>
+
+            <div>
+              <span>Modalidad de pago</span>
+              <strong>{{ modalidadPago(pago.tipoPago) }}</strong>
             </div>
 
             <div>
@@ -238,6 +261,23 @@
 
         </article>
 
+      </div>
+
+      <div class="pagos-lista" *ngIf="aplicacionesCredito.length > 0">
+        <article class="pago-card" *ngFor="let aplicacion of aplicacionesCredito">
+          <div class="pago-top">
+            <div class="pago-numero">CR</div>
+            <div class="pago-medio"><div class="medio-icon"><mat-icon>account_balance_wallet</mat-icon></div><div><strong>Aplicación de crédito</strong><span>{{ aplicacion.applicationDate | date:'dd/MM/yyyy' }}</span></div></div>
+            <div class="pago-monto"><strong>{{ aplicacion.amount | currency:'ARS':'symbol':'1.2-2' }}</strong></div>
+            <span class="estado estado-aplicado">{{ aplicacion.applicationType }}</span>
+          </div>
+          <div class="pago-info">
+            <div><span>Proveedor</span><strong>{{ aplicacion.providerName }}</strong></div>
+            <div><span>Factura origen</span><strong>{{ aplicacion.sourceInvoiceNumber }}</strong></div>
+            <div><span>Factura destino</span><strong>{{ obtenerNumeroFactura() }}</strong></div>
+            <div><span>Devolución</span><strong>{{ aplicacion.returnInternalNumber }}</strong></div>
+          </div>
+        </article>
       </div>
 
     </section>

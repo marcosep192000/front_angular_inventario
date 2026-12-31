@@ -33,6 +33,7 @@
     <mat-tab label="Pendientes ({{ pendientes.length }})"></mat-tab>
     <mat-tab label="Cobrados ({{ cobrados.length }})"></mat-tab>
     <mat-tab label="Rechazados ({{ rechazados.length }})"></mat-tab>
+    <mat-tab label="Anulados ({{ anulados.length }})"></mat-tab>
   </mat-tab-group>
 
   <section *ngIf="!cargando && !error" class="contenido-reporte">
@@ -46,21 +47,34 @@
       <p>No hay cheques {{ tituloEstado.toLowerCase() }}.</p>
     </div>
 
-    <div class="tabla-contenedor" *ngIf="chequesActuales.length > 0">
-      <table mat-table [dataSource]="chequesPagina">
+    <div class="tabla-contenedor ip-table-scroll" *ngIf="chequesActuales.length > 0">
+      <table mat-table [dataSource]="chequesPagina" class="ip-table">
         <ng-container matColumnDef="numero"><th mat-header-cell *matHeaderCellDef>Nº cheque</th><td mat-cell *matCellDef="let cheque">{{ cheque.numeroCheque }}</td></ng-container>
         <ng-container matColumnDef="banco"><th mat-header-cell *matHeaderCellDef>Banco</th><td mat-cell *matCellDef="let cheque">{{ cheque.banco || '-' }}</td></ng-container>
         <ng-container matColumnDef="titular"><th mat-header-cell *matHeaderCellDef>Titular</th><td mat-cell *matCellDef="let cheque">{{ cheque.titularCheque || '-' }}</td></ng-container>
-        <ng-container matColumnDef="monto"><th mat-header-cell *matHeaderCellDef>Monto</th><td mat-cell *matCellDef="let cheque">{{ cheque.monto | currency:'ARS':'symbol':'1.2-2' }}</td></ng-container>
+        <ng-container matColumnDef="monto"><th mat-header-cell *matHeaderCellDef class="ip-table-amount">Monto</th><td mat-cell *matCellDef="let cheque" class="ip-table-amount">{{ cheque.monto | currency:'ARS':'symbol':'1.2-2' }}</td></ng-container>
         <ng-container matColumnDef="emision"><th mat-header-cell *matHeaderCellDef>Emisión</th><td mat-cell *matCellDef="let cheque">{{ cheque.fechaEmision | date:'dd/MM/yyyy' }}</td></ng-container>
         <ng-container matColumnDef="cobro"><th mat-header-cell *matHeaderCellDef>Cobro</th><td mat-cell *matCellDef="let cheque">{{ cheque.fechaCobro | date:'dd/MM/yyyy' }}</td></ng-container>
-        <ng-container matColumnDef="estado"><th mat-header-cell *matHeaderCellDef>Estado</th><td mat-cell *matCellDef="let cheque"><span class="estado">{{ cheque.estado }}</span></td></ng-container>
+        <ng-container matColumnDef="estado"><th mat-header-cell *matHeaderCellDef>Estado</th><td mat-cell *matCellDef="let cheque"><span class="estado ip-table-status">{{ cheque.estado }}</span></td></ng-container>
+        <ng-container matColumnDef="origen"><th mat-header-cell *matHeaderCellDef>Origen</th><td mat-cell *matCellDef="let cheque">{{ cheque.origen === 'PROPIO' ? 'Propio · Bancos' : cheque.origen === 'TERCERO' ? 'Tercero · Caja al cobro' : 'Sin clasificar' }}</td></ng-container>
+        <ng-container matColumnDef="trazabilidad">
+          <th mat-header-cell *matHeaderCellDef>Seguimiento</th>
+          <td mat-cell *matCellDef="let cheque" class="trazabilidad">
+            <span *ngIf="cheque.fechaPago">Pago efectivo: {{ cheque.fechaPago | date:'dd/MM/yyyy' }}</span>
+            <span *ngIf="cheque.motivoRechazo">Rechazo: {{ cheque.motivoRechazo.replaceAll('_', ' ') }}<ng-container *ngIf="cheque.fechaRechazo"> · {{ cheque.fechaRechazo | date:'dd/MM/yyyy' }}</ng-container></span>
+            <span *ngIf="cheque.observacionRechazo">Obs. rechazo: {{ cheque.observacionRechazo }}</span>
+            <span *ngIf="cheque.motivoAnulacion">Anulación: {{ cheque.motivoAnulacion.replaceAll('_', ' ') }}<ng-container *ngIf="cheque.fechaAnulacion"> · {{ cheque.fechaAnulacion | date:'dd/MM/yyyy' }}</ng-container></span>
+            <span *ngIf="cheque.observacionAnulacion">Obs. anulación: {{ cheque.observacionAnulacion }}</span>
+            <span *ngIf="cheque.observacion">Observación: {{ cheque.observacion }}</span>
+            <span *ngIf="!cheque.fechaPago && !cheque.motivoRechazo && !cheque.motivoAnulacion && !cheque.observacion">Sin trazabilidad adicional.</span>
+          </td>
+        </ng-container>
         <tr mat-header-row *matHeaderRowDef="columnas"></tr>
         <tr mat-row *matRowDef="let row; columns: columnas"></tr>
       </table>
     </div>
 
-    <mat-paginator
+    <mat-paginator class="ip-table-paginator"
       *ngIf="chequesActuales.length > 0"
       [length]="chequesActuales.length"
       [pageIndex]="pagina"

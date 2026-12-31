@@ -7,4 +7,8 @@ id:number;
 	numeroComprobante?: any;
 	medioPago ?: any;categoriaMovimiento: string;
 	referenciaPago?: string;
+	observacion?: string;
+	usuarioResponsableId?: number;
+	usuarioResponsable?: string;
+	turnoCajaId?: number;
 }

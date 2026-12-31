@@ -1,0 +1,61 @@
+@import '../crud-product/list-product/list-product.component.css';
+
+.controles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.indicadores {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.indicadores article {
+  padding: 16px 20px;
+  color: var(--ip-muted);
+  font-size: 13px;
+}
+.indicadores strong {
+  display: block;
+  font-size: 22px;
+  line-height: 1.4;
+  color: var(--ip-text);
+  overflow-wrap: anywhere;
+}
+.controles .positivo:not(:disabled) {
+  color: #177054;
+  background: #e9f7f1;
+}
+.barra-herramientas {
+  padding-bottom: 16px;
+}
+.barra-herramientas mat-form-field {
+  min-width: 0;
+  max-width: 100%;
+}
+.buscador {
+  flex: 1 1 290px;
+}
+td small {
+  display: block;
+  white-space: nowrap;
+  color: var(--ip-muted);
+}
+table.ip-table td.ip-table-empty {
+  text-align: center;
+  padding: 32px;
+}
+.ip-table-actions button mat-icon {
+  color: inherit;
+}
+@media (max-width: 720px) {
+  .controles,
+  .controles > * {
+    width: 100%;
+  }
+  .barra-herramientas .buscador {
+    flex-basis: auto;
+  }
+}

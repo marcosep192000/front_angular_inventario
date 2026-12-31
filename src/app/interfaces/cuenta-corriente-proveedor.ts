@@ -18,6 +18,10 @@ export interface FacturaCuentaCorriente {
   totalPagado: number;
   saldo: number;
   estado: string;
+  pagosAplicados?: number;
+  creditoAplicado?: number;
+  deudaNetaPendiente?: number;
+  estadoCancelacion?: string;
 }
 
 export interface CuentaCorrienteProveedor {

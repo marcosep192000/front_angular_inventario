@@ -1,3 +1,5 @@
+<section class="detalle-dialog">
+
 <div class="loading" *ngIf="cargando">
 
   <mat-spinner diameter="50"></mat-spinner>
@@ -9,23 +11,47 @@
      VENTA
 ========================================================== -->
 
-<div *ngIf="!cargando && esVenta" class="ticket-container">
+<div *ngIf="!cargando && !esMovimientoBancario && esVenta" class="ticket-container">
 
   <div class="ticket-encabezado">
+    <button mat-icon-button type="button" class="dialog-close" aria-label="Cerrar" (click)="cerrar()">×</button>
 
     <div class="ticket-icono">🧾</div>
 
     <div>
 
-      <span class="eyebrow">COMPROBANTE DE VENTA</span>
+      <span class="eyebrow">{{ tituloComprobante() | uppercase }}</span>
 
-      <div class="ticket-title">Factura N° {{ ticket!.numero }}</div>
+      <div class="ticket-title">{{ esInterno() ? 'Referencia interna' : 'Comprobante fiscal' }} {{ ticket!.numero }}</div>
 
-      <div class="ticket-subtitle">Detalle completo de la venta</div>
+      <div class="ticket-subtitle">{{ esInterno() ? 'Documento sin validez fiscal' : 'Detalle completo de la venta' }}</div>
 
     </div>
 
   </div>
+
+  <mat-dialog-content class="dialog-content">
+
+  <section class="productos-seccion" *ngIf="ticket!.returnTrace as trace">
+    <div class="seccion-titulo"><h3>Devoluciones</h3><span>{{ estadoDevolucion() }}</span></div>
+    <ng-container *ngIf="trace.original; else resumenDevolucion">
+      <p>Aplicada a factura N.º <button mat-button type="button" (click)="verComprobante(trace.original.number)">{{ trace.original.number }}</button></p>
+    </ng-container>
+    <ng-template #resumenDevolucion>
+      <div class="info-grid">
+        <div class="info-card"><strong>Importe original</strong>{{ trace.originalAmount | currency:'ARS' }}</div>
+        <div class="info-card"><strong>Devuelto acumulado</strong>{{ trace.returnedAmount | currency:'ARS' }}</div>
+        <div class="info-card"><strong>Restante para devolver</strong>{{ trace.remainingAmount | currency:'ARS' }}</div>
+      </div>
+      <p *ngIf="!trace.creditNotes?.length">Sin notas de crédito asociadas.</p>
+      <div class="info-card pagos-ticket" *ngFor="let nota of trace.creditNotes">
+        <strong><button mat-button type="button" (click)="verComprobante(nota.number)">{{ nota.number }}</button> · {{ nota.date | date:'shortDate' }}</strong>
+        <b>{{ nota.amount | currency:'ARS' }}</b>
+        <small>Modo: {{ nota.billingMode }} · Estado fiscal: {{ nota.fiscalStatus || 'Interno' }}</small>
+        <div class="pago-ticket" *ngFor="let reintegro of nota.refunds"><span>{{ reintegro.medioPago }}</span><b>{{ reintegro.monto | currency:'ARS' }}</b></div>
+      </div>
+    </ng-template>
+  </section>
 
 
   <!-- =======================================================
@@ -102,11 +128,52 @@
     <div class="info-card">
 
       <strong>
-        Subtotal
+        Subtotal original
       </strong>
 
-      {{ ticket!.subTotal | currency:'ARS' }}
+      {{ subtotalOriginal | currency:'ARS' }}
 
+    </div>
+
+    <div class="info-card" *ngIf="descuentosAplicados > 0">
+      <strong>{{ tieneDescuentoGlobal ? ('Descuento global · ' + etiquetaDescuentoGlobal) : 'Descuentos por línea' }}</strong>
+      -{{ descuentosAplicados | currency:'ARS' }}
+    </div>
+
+    <div class="info-card">
+      <strong>Realizado por</strong>
+      {{ ticket!.usuarioVentaNombre || (ticket!.usuarioVentaId != null ? 'Usuario #' + ticket!.usuarioVentaId : 'No registrado') }}
+    </div>
+
+    <div class="info-card">
+      <strong>Fecha y hora de registro</strong>
+      {{ ticket!.createdAt ? (ticket!.createdAt | date:'short') : 'No registrado' }}
+    </div>
+
+    <div class="info-card" *ngIf="ticket!.descuentoAutorizadoPorNombre || ticket!.descuentoAutorizadoEn">
+      <strong>Descuento autorizado por</strong>
+      {{ ticket!.descuentoAutorizadoPorNombre || 'No registrado' }}
+      <small *ngIf="ticket!.descuentoAutorizadoEn">{{ ticket!.descuentoAutorizadoEn | date:'short' }}</small>
+    </div>
+
+    <div class="info-card" *ngIf="ticket!.ivaTotal != null">
+      <strong>IVA</strong>
+      {{ ticket!.ivaTotal | currency:'ARS' }}
+    </div>
+
+    <div class="info-card" *ngIf="ticket!.netoGravado != null && ticket!.netoGravado! > 0">
+      <strong>Neto gravado</strong>
+      {{ ticket!.netoGravado | currency:'ARS' }}
+    </div>
+
+    <div class="info-card" *ngIf="ticket!.importeExento != null && ticket!.importeExento! > 0">
+      <strong>Importe exento</strong>
+      {{ ticket!.importeExento | currency:'ARS' }}
+    </div>
+
+    <div class="info-card" *ngIf="ticket!.importeNoGravado != null && ticket!.importeNoGravado! > 0">
+      <strong>Importe no gravado</strong>
+      {{ ticket!.importeNoGravado | currency:'ARS' }}
     </div>
 
 
@@ -137,9 +204,9 @@
 
     </div>
 
-  <div class="table-container">
+  <div class="table-container ip-table-scroll">
 
-    <table>
+    <table class="ip-table">
 
       <thead>
 
@@ -153,13 +220,13 @@
             Cantidad
           </th>
 
-          <th>
-            Precio
-          </th>
+          <th class="ip-table-amount">Precio original</th>
 
-          <th>
-            Subtotal
-          </th>
+          <th>Tratamiento fiscal</th>
+
+          <ng-container *ngIf="tieneDescuentosLinea"><th>Descuento</th><th>Importe desc.</th><th>Final</th></ng-container>
+
+          <th *ngIf="!tieneDescuentosLinea">Importe</th>
 
         </tr>
 
@@ -168,33 +235,29 @@
 
       <tbody>
 
-        <tr *ngFor="let p of detallesVenta">
-
-          <td>
-            {{ p.productName }}
-            <small *ngIf="detallePresentacion(p)">{{ detallePresentacion(p) }}</small>
-          </td>
-
-          <td>
-            {{ cantidadDetalle(p) }}
-          </td>
-
-          <td>
-            {{ p.salePrice | currency:'ARS' }}
-          </td>
-
-          <td>
-            {{ p.subTotal | currency:'ARS' }}
-          </td>
-
-        </tr>
+        <ng-container *ngFor="let grupo of gruposDetalleVenta">
+          <tr *ngIf="grupo.combo" class="combo-header">
+            <td [attr.colspan]="tieneDescuentosLinea ? 8 : 5">
+              <div class="combo-titulo"><span>COMBO</span><strong>{{ grupo.nombre || 'Promoción compuesta histórica' }}</strong></div>
+              <div class="combo-resumen">Subtotal original {{ subtotalGrupo(grupo) | currency:'ARS' }} · Ahorro promocional -{{ descuentoGrupo(grupo) | currency:'ARS' }} · Total {{ totalGrupo(grupo) | currency:'ARS' }}</div>
+            </td>
+          </tr>
+          <tr *ngFor="let p of grupo.detalles" [class.combo-component]="grupo.combo">
+            <td>{{ p.productName }}<small *ngIf="detallePresentacion(p)">{{ detallePresentacion(p) }}</small></td>
+            <td>{{ cantidadDetalle(p) }}</td>
+            <td class="ip-table-amount">{{ precioOriginal(p) | currency:'ARS' }}</td>
+            <td>{{ etiquetaFiscal(p) }}</td>
+            <ng-container *ngIf="tieneDescuentosLinea; else importeHabitual"><td>{{ grupo.combo ? 'Ahorro promoción' : etiquetaDescuento(p) }}</td><td class="ip-table-amount">-{{ descuentoLinea(p) | currency:'ARS' }}</td><td class="ip-table-amount">{{ importeFinal(p) | currency:'ARS' }}</td></ng-container>
+            <ng-template #importeHabitual><td class="ip-table-amount">{{ importeFinal(p) | currency:'ARS' }}</td></ng-template>
+          </tr>
+        </ng-container>
 
 
         <tr *ngIf="
             detallesVenta.length === 0
           ">
 
-          <td colspan="4" style="text-align: center;">
+          <td [attr.colspan]="tieneDescuentosLinea ? 8 : 5" style="text-align: center;">
 
             No hay productos en esta venta.
 
@@ -231,6 +294,7 @@
 
   </div>
 
+  </mat-dialog-content>
 </div>
 
 
@@ -238,7 +302,29 @@
      OTROS MOVIMIENTOS
 ========================================================== -->
 
-<div *ngIf="!cargando && esMovimiento" class="ticket-container">
+<div *ngIf="!cargando && esMovimientoBancario" class="ticket-container">
+  <button mat-icon-button type="button" class="dialog-close" aria-label="Cerrar" (click)="cerrar()">×</button>
+
+  <div class="ticket-title">Cheque propio debitado</div>
+  <div class="ticket-subtitle">Detalle del movimiento bancario</div>
+
+  <mat-dialog-content class="dialog-content">
+  <div class="info-grid">
+    <div class="info-card"><strong>Número de cheque</strong>{{ data.detalleBancario.numeroCheque || ('Cheque ID ' + data.detalleBancario.chequeId) }}</div>
+    <div class="info-card"><strong>Banco</strong>{{ data.detalleBancario.banco }}</div>
+    <div class="info-card"><strong>Cuenta</strong>{{ data.detalleBancario.numeroCuenta }}</div>
+    <div class="info-card"><strong>Fecha</strong>{{ data.detalleBancario.fecha | date:'dd/MM/yyyy' }}</div>
+    <div class="info-card"><strong>Estado</strong>{{ data.detalleBancario.estado }}</div>
+    <div class="info-card" *ngIf="data.detalleBancario.proveedorNombre"><strong>Proveedor</strong>{{ data.detalleBancario.proveedorNombre }}</div>
+    <div class="info-card"><strong>Referencia bancaria</strong>Movimiento bancario #{{ data.detalleBancario.movimientoId }} · {{ data.detalleBancario.concepto || 'Sin concepto' }}</div>
+  </div>
+
+  <div class="total-box"><div class="total-card"><h3>Importe debitado</h3><h2>{{ data.detalleBancario.importe | currency:'ARS' }}</h2></div></div>
+  </mat-dialog-content>
+</div>
+
+<div *ngIf="!cargando && !esMovimientoBancario && esMovimiento" class="ticket-container">
+  <button mat-icon-button type="button" class="dialog-close" aria-label="Cerrar" (click)="cerrar()">×</button>
 
   <div class="ticket-title">
 
@@ -253,6 +339,7 @@
 
   </div>
 
+  <mat-dialog-content class="dialog-content">
 
   <div class="info-grid">
 
@@ -546,6 +633,7 @@
 
   </div>
 
+  </mat-dialog-content>
 </div>
 
 
@@ -553,7 +641,12 @@
      ACCIONES
 ========================================================== -->
 
-<div class="actions">
+<mat-dialog-actions class="actions" align="end">
+
+  <button mat-stroked-button type="button" *ngIf="ticket?.id" (click)="vistaPrevia()">
+    <mat-icon>visibility</mat-icon>
+    Vista previa
+  </button>
 
   <button mat-raised-button color="primary" type="button" (click)="cerrar()">
 
@@ -561,4 +654,6 @@
 
   </button>
 
-</div>
+</mat-dialog-actions>
+
+</section>

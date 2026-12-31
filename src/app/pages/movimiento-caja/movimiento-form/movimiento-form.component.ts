@@ -53,6 +53,9 @@ export class MovimientoFormComponent implements OnInit {
   empleados: any[] = [];
   empleadosCargados = false;
   cargandoEmpleados = false;
+  procesando = false;
+  respuestaIncierta = false;
+  private claveIdempotencia: string | null = null;
 
   tipoMovimientoOptions = ['INGRESO', 'EGRESO'];
   categoriaOptions: string[] = [];
@@ -173,7 +176,14 @@ medioPago: [null ],
 
   cancelar(): void { this.dialogRef.close(); }
 
+  private nuevaClaveIdempotencia(): string {
+    return typeof globalThis.crypto?.randomUUID === 'function'
+      ? globalThis.crypto.randomUUID()
+      : `movimiento-caja-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  }
+
   guardar(): void {
+    if (this.procesando) return;
     if (this.requiereEmpleado() && !this.movimientoForm.get('empleadoId')?.value) {
       this.toastr.warning('Seleccioná un empleado para registrar el pago de sueldo.');
       return;
@@ -184,7 +194,7 @@ medioPago: [null ],
     }
 
     const movimiento: any = {
-      ...this.movimientoForm.value,
+      ...this.movimientoForm.getRawValue(),
       puntoCajaId: this.data?.puntoCajaId ?? null,
     };
 
@@ -230,8 +240,12 @@ medioPago: [null ],
   delete movimiento.descripcion;
 }
 
-    this.movimientoService.create(movimiento).subscribe({
+    if (!this.claveIdempotencia) this.claveIdempotencia = this.nuevaClaveIdempotencia();
+    this.procesando = true;
+    this.movimientoService.create(movimiento, this.claveIdempotencia).subscribe({
       next: () => {
+        this.procesando = false;
+        this.claveIdempotencia = null;
         this.toastr.success('Movimiento registrado correctamente');
  this.dialogRef.close(true); // Cierra el diálogo y pasa true para indicar éxito
         this.movimientoForm.reset();
@@ -243,8 +257,18 @@ medioPago: [null ],
 
       error: (err) => {
         console.error(err);
-
-        this.toastr.error(mensajeErrorMovimiento(err));
+        this.procesando = false;
+        this.respuestaIncierta = true;
+        this.movimientoForm.disable({ emitEvent: false });
+        if (err?.status === 409) {
+          this.toastr.error('La clave de esta operación ya fue utilizada con datos diferentes. Cancelá y registrá una nueva operación.');
+          return;
+        }
+        if (err?.status === 0 || err?.status >= 500) {
+          this.toastr.warning('No se pudo confirmar el resultado. El formulario quedó bloqueado para reintentar con la misma operación.');
+          return;
+        }
+        this.toastr.error(`${mensajeErrorMovimiento(err)} El formulario quedó bloqueado para evitar duplicados; podés reintentar esta misma operación.`);
       },
     });
   }

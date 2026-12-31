@@ -19,11 +19,12 @@ import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 
 import { MatTooltipModule } from '@angular/material/tooltip';
 
-import { MatTabsModule } from '@angular/material/tabs';
+import { MatTabGroup, MatTabsModule } from '@angular/material/tabs';
 
 import { HttpErrorResponse } from '@angular/common/http';
+import { ToastrService } from 'ngx-toastr';
 
-import { Supplier } from '../../../../interfaces/supplier';
+import { Supplier, SupplierDeletionImpact } from '../../../../interfaces/supplier';
 
 import { SupplierService } from '../../../../services/supplier.service';
 
@@ -93,6 +94,17 @@ export class ListSupplierComponent implements OnInit, AfterViewInit {
 
   dataSource = new MatTableDataSource<Supplier>([]);
 
+  @ViewChild(RegistrarFacturaProveedorComponent) factura?: RegistrarFacturaProveedorComponent;
+  pestana = 0;
+
+  cambiarPestana(index: number, tabs: MatTabGroup) {
+    if (this.pestana === 1 && index !== 1 && this.factura && !this.factura.confirmarSalida()) {
+      tabs.selectedIndex = this.pestana;
+      return;
+    }
+    this.pestana = index;
+  }
+
   @ViewChild(MatPaginator)
   paginator!: MatPaginator;
 
@@ -112,6 +124,8 @@ export class ListSupplierComponent implements OnInit, AfterViewInit {
     private supplierService: SupplierService,
 
     public dialog: MatDialog,
+
+    private toast: ToastrService,
   ) {}
 
   // =========================================================
@@ -289,6 +303,16 @@ export class ListSupplierComponent implements OnInit, AfterViewInit {
       return;
     }
 
+    this.supplierService.getDeletionImpact(supplier.id).subscribe({
+      next: (impact) => this.confirmDeleteSupplier(supplier, impact),
+      error: (error: HttpErrorResponse) => {
+        console.error('No se pudo obtener el impacto de la baja:', error);
+        this.toast.error(this.deletionErrorMessage(error));
+      },
+    });
+  }
+
+  private confirmDeleteSupplier(supplier: Supplier, impact: SupplierDeletionImpact): void {
     const dialogRef = this.dialog.open(DialogGenericComponent, {
       width: '450px',
 
@@ -305,13 +329,19 @@ export class ListSupplierComponent implements OnInit, AfterViewInit {
       data: {
         component: 'supplier',
 
-        data: 'Eliminar',
+        data: 'Confirmar baja de proveedor',
 
         state: 'Eliminar',
 
         icon: 'delete',
 
-        message: `¿Estás seguro de eliminar el proveedor "${supplier.name}"?`,
+        message: `Se dará de baja el proveedor "${impact.providerName}".`,
+        details: [
+          `${impact.associatedProducts} producto(s) asociado(s): ${impact.exclusiveProducts} exclusivo(s) y ${impact.sharedProducts} compartido(s).`,
+          'No se eliminará ningún producto; sólo se desactivarán los vínculos activos con este proveedor.',
+          `${impact.purchaseInvoices} factura(s) de compra, pagos y movimientos históricos se conservarán sin cambios.`,
+          'La baja es lógica y el proveedor dejará de estar disponible para nuevas compras.',
+        ],
       },
     });
 
@@ -333,9 +363,17 @@ export class ListSupplierComponent implements OnInit, AfterViewInit {
           this.deleting = false;
 
           console.error('Error al eliminar proveedor:', error);
+          this.toast.error(this.deletionErrorMessage(error));
         },
       });
     });
+  }
+
+  private deletionErrorMessage(error: HttpErrorResponse): string {
+    if (error.status === 0) return 'Backend no disponible. Inicie o reinicie Inventario Pixels e intente nuevamente.';
+    if (error.status === 403) return 'No tiene autorización para dar de baja proveedores.';
+    if (error.status === 404) return 'El proveedor ya no está disponible.';
+    return error.error?.message ?? error.error ?? 'No se pudo completar la baja del proveedor. No se realizaron cambios.';
   }
 
   // =========================================================

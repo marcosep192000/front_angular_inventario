@@ -19,6 +19,13 @@
             movimientos en esta caja.
         </p>
 
+        <section *ngIf="hayDiferencia" class="resumen-diferencia" [class.faltante]="esFaltante" [class.sobrante]="!esFaltante">
+            <p>Se registrará un ajuste de arqueo en efectivo.</p>
+            <div><span>Efectivo esperado</span><strong>{{ data?.efectivoEsperado | currency:'ARS' }}</strong></div>
+            <div><span>Efectivo contado</span><strong>{{ data?.efectivoContado | currency:'ARS' }}</strong></div>
+            <div class="diferencia"><span>{{ esFaltante ? 'FALTANTE' : 'SOBRANTE' }}</span><strong>{{ data?.diferencia | currency:'ARS' }}</strong></div>
+        </section>
+
         <div class="advertencia">
 
             <strong>
@@ -40,7 +47,7 @@
             mat-stroked-button
             [mat-dialog-close]="false">
 
-            Cancelar
+            {{ hayDiferencia ? 'Volver al arqueo' : 'Cancelar' }}
 
         </button>
 

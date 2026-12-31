@@ -17,7 +17,7 @@ describe('contrato de disponibilidad en configuraci?n de venta', () => {
     expect(c.available).toBe(2);expect(c.valid).toBeFalse();c.quantity=2;expect(c.valid).toBeTrue();
   });
   it('presentaci?n caja x4 compara 12 unidades con 10', () => {
-    const c=component({availableStock:10,presentations:[{id:1,name:'Caja',active:true,saleEnabled:true,defaultSale:true,conversionFactor:4}]});
+    const c=component({availableStock:10,presentations:[{id:1,name:'Caja',active:true,saleEnabled:true,defaultSale:true,baseQuantityPerPresentation:4}]});
     c.quantity=3;expect(c.requestedBase).toBe(12);expect(c.valid).toBeFalse();
   });
   it('el atajo 50 cm mantiene seleccionado cm y equivale a 0.50 m', () => {

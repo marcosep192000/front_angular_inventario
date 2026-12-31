@@ -14,6 +14,8 @@ import { GymActivity, GymAttendance, GymRejectedAccess, GymFinancialStatus, GymM
 import { GymService } from '../../services/gym.service';
 import { TokenService } from '../../services/token.service';
 
+type RecentAuthorization = { occurredAt: string; result: 'Autorizado' | 'Rechazado'; detail: string; warning: string | null };
+
 @Component({
   selector: 'app-gym-reception', standalone: true,
   imports: [CommonModule, FormsModule, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, MatProgressSpinnerModule, MatSelectModule, RouterLink],
@@ -32,6 +34,7 @@ export class GymReceptionComponent implements OnInit {
   memberAttendances: GymAttendance[] = [];
   memberRejectedAccess: GymRejectedAccess[] = [];
   today: GymAttendance[] = [];
+  activityTab: 'attendances' | 'authorizations' = 'attendances';
   selectedMembershipId: number | null = null;
   selectedActivityId: number | null = null;
   loadingClients = true;
@@ -39,6 +42,7 @@ export class GymReceptionComponent implements OnInit {
   registering = false;
   error = '';
   private readonly attendanceKeys = new Map<string, string>();
+  private memberRequestVersion = 0;
 
   constructor(private readonly gym: GymService, private readonly toastr: ToastrService, private readonly router: Router, private readonly tokens: TokenService) {}
   get isAdmin(): boolean { return this.tokens.getAuthorities().some(role => role === 'ADMIN' || role === 'ROLE_ADMIN'); }
@@ -53,6 +57,10 @@ export class GymReceptionComponent implements OnInit {
   }
 
   filterClients(): void {
+    if (!this.search.trim()) {
+      this.clearSelection(false);
+      return;
+    }
     const terms = this.normalized(this.search).split(/\s+/).filter(Boolean);
     this.filteredClients = this.clients.filter(client => {
       const value = this.normalized([client.name, client.lastName, client.cuit, client.tel, client.email].filter(Boolean).join(' '));
@@ -60,7 +68,24 @@ export class GymReceptionComponent implements OnInit {
     }).slice(0, 30);
   }
 
+  clearSelection(clearSearch = true): void {
+    this.memberRequestVersion++;
+    if (clearSearch) this.search = '';
+    this.filteredClients = [];
+    this.selectedClient = null;
+    this.memberStatus = null;
+    this.memberships = [];
+    this.financials = {};
+    this.memberAttendances = [];
+    this.memberRejectedAccess = [];
+    this.selectedMembershipId = null;
+    this.selectedActivityId = null;
+    this.loadingMember = false;
+    this.error = '';
+  }
+
   selectClient(client: GymMemberProfile): void {
+    this.memberRequestVersion++;
     this.selectedClient = client;
     this.search = this.clientName(client);
     this.filteredClients = [];
@@ -135,33 +160,72 @@ export class GymReceptionComponent implements OnInit {
 
   financial(membership: GymMembership): GymFinancialStatus | undefined { return this.financials[membership.membershipId] ?? membership.financialStatus; }
 
+  get recentFinancialMemberships(): GymMembership[] {
+    return [...this.memberships]
+      .sort((left, right) => this.financialDate(right).localeCompare(this.financialDate(left)) || right.membershipId - left.membershipId)
+      .slice(0, 3);
+  }
+  get recentTodayAttendances(): GymAttendance[] { return this.mostRecent(this.today, attendance => attendance.attendedAt, 3); }
+  get recentAuthorizations(): RecentAuthorization[] {
+    const authorized = this.memberAttendances.map(attendance => ({
+      occurredAt: attendance.attendedAt,
+      result: 'Autorizado' as const,
+      detail: attendance.planName || 'Ingreso autorizado',
+      warning: attendance.repeatedEntryConfirmed ? `Reingreso confirmado por ${attendance.repeatedEntryConfirmedByName || 'recepción'}` : null,
+    }));
+    const rejected = this.memberRejectedAccess.map(access => ({
+      occurredAt: access.rejectedAt,
+      result: 'Rechazado' as const,
+      detail: access.reason || 'Sin motivo informado',
+      warning: access.operatorName ? `Operador: ${access.operatorName}` : null,
+    }));
+    return this.mostRecent([...authorized, ...rejected], authorization => authorization.occurredAt, 3);
+  }
+
   private loadMember(): void {
     if (!this.selectedClient) return;
     this.loadingMember = true;
     const clientId = this.selectedClient.id;
+    const version = this.memberRequestVersion;
     this.gym.attendanceHistory(clientId).subscribe({
-      next: attendances => this.memberAttendances = attendances,
-      error: () => this.memberAttendances = [],
+      next: attendances => { if (this.isCurrentSelection(clientId, version)) this.memberAttendances = attendances; },
+      error: () => { if (this.isCurrentSelection(clientId, version)) this.memberAttendances = []; },
     });
     this.gym.rejectedAccessHistory(clientId).subscribe({
-      next: values => this.memberRejectedAccess = values,
-      error: () => this.memberRejectedAccess = [],
+      next: values => { if (this.isCurrentSelection(clientId, version)) this.memberRejectedAccess = values; },
+      error: () => { if (this.isCurrentSelection(clientId, version)) this.memberRejectedAccess = []; },
     });
-    this.gym.memberStatus(clientId).pipe(finalize(() => this.loadingMember = false)).subscribe({
-      next: status => { this.memberStatus = status; this.loadMemberships(clientId); },
-      error: error => { this.error = error?.error?.message ?? 'No se pudo consultar el estado del socio.'; },
+    this.gym.memberStatus(clientId).pipe(finalize(() => {
+      if (this.isCurrentSelection(clientId, version)) this.loadingMember = false;
+    })).subscribe({
+      next: status => {
+        if (!this.isCurrentSelection(clientId, version)) return;
+        this.memberStatus = status;
+        this.loadMemberships(clientId, version);
+      },
+      error: error => {
+        if (this.isCurrentSelection(clientId, version)) this.error = error?.error?.message ?? 'No se pudo consultar el estado del socio.';
+      },
     });
   }
-  private loadMemberships(clientId: number): void {
+  private loadMemberships(clientId: number, version: number): void {
     this.gym.memberships(clientId).subscribe({
       next: memberships => {
+        if (!this.isCurrentSelection(clientId, version)) return;
         this.memberships = memberships;
-        memberships.forEach(membership => this.gym.financialStatus(membership.membershipId).subscribe({ next: financial => this.financials[membership.membershipId] = financial }));
+        memberships.forEach(membership => this.gym.financialStatus(membership.membershipId).subscribe({
+          next: financial => { if (this.isCurrentSelection(clientId, version)) this.financials[membership.membershipId] = financial; },
+        }));
         this.selectedMembershipId = this.requiresMembershipSelection ? null : this.eligibleMemberships()[0]?.membershipId ?? null;
         this.selectDefaultActivity();
       },
-      error: error => { this.error = error?.error?.message ?? 'No se pudieron cargar las membresías.'; },
+      error: error => {
+        if (this.isCurrentSelection(clientId, version)) this.error = error?.error?.message ?? 'No se pudieron cargar las membresías.';
+      },
     });
+  }
+  private isCurrentSelection(clientId: number, version: number): boolean {
+    return this.memberRequestVersion === version && this.selectedClient?.id === clientId;
   }
   private loadRenewals(): void {
     const date = new Date(); date.setDate(date.getDate() + 7);
@@ -169,6 +233,10 @@ export class GymReceptionComponent implements OnInit {
     this.gym.expiredMemberships().subscribe({ next: values => this.expiredMemberships = values, error: () => this.expiredMemberships = [] });
   }
   private loadToday(): void { this.gym.todayAttendances().subscribe({ next: values => this.today = values, error: () => this.today = [] }); }
+  private financialDate(membership: GymMembership): string { return this.financial(membership)?.dueDate ?? membership.startDate; }
+  private mostRecent<T>(values: readonly T[], dateOf: (value: T) => string, limit: number): T[] {
+    return [...values].sort((left, right) => dateOf(right).localeCompare(dateOf(left))).slice(0, limit);
+  }
   private selectDefaultActivity(): void {
     const membership = this.selectedMembership;
     this.selectedActivityId = membership && !membership.allActivities && membership.activities.length === 1 ? membership.activities[0].id : null;

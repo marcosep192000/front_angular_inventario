@@ -11,12 +11,12 @@ describe('GymReceptionComponent', () => {
   let component: GymReceptionComponent;
   let gym: jasmine.SpyObj<GymService>;
   const member = { id: 1, name: 'Ana', lastName: 'Gimenez', cuit: '1', tel: '1', email: 'ana@test', address: '', status: false } as any;
-  const active = { clientId: 1, status: 'ACTIVE', membershipId: 10, planName: 'Mensual', startDate: '2026-10-01', expiresAt: '2026-10-31', daysRemaining: 16, daysExpired: null, pendingRenewal: false } as any;
-  const membership = { membershipId: 10, clientId: 1, planId: 1, planName: 'Mensual', startDate: '2026-10-01', expiresAt: '2026-10-31', agreedPrice: 100, status: 'ACTIVE', expired: false, allActivities: false, activities: [{ id: 4, code: 'FUNC', name: 'Funcional', active: true }] } as any;
+  const active = { clientId: 1, status: 'ACTIVE', membershipId: 10, planName: 'Mensual', startDate: '2026-01-01', expiresAt: '2099-12-31', daysRemaining: 16, daysExpired: null, pendingRenewal: false } as any;
+  const membership = { membershipId: 10, clientId: 1, planId: 1, planName: 'Mensual', startDate: '2026-01-01', expiresAt: '2099-12-31', agreedPrice: 100, status: 'ACTIVE', expired: false, allActivities: false, activities: [{ id: 4, code: 'FUNC', name: 'Funcional', active: true }] } as any;
   beforeEach(async () => {
-    gym = jasmine.createSpyObj<GymService>('GymService', ['memberProfiles', 'memberStatus', 'memberships', 'registerAttendance', 'todayAttendances']);
+    gym = jasmine.createSpyObj<GymService>('GymService', ['memberProfiles', 'memberStatus', 'memberships', 'financialStatus', 'registerAttendance', 'todayAttendances', 'attendanceHistory', 'rejectedAccessHistory', 'expiringMemberships', 'expiredMemberships']);
     gym.memberProfiles.and.returnValue(of([member]));
-    gym.memberStatus.and.returnValue(of(active)); gym.memberships.and.returnValue(of([membership])); gym.todayAttendances.and.returnValue(of([]));
+    gym.memberStatus.and.returnValue(of(active)); gym.memberships.and.returnValue(of([membership])); gym.financialStatus.and.returnValue(of({ accessEligible: true } as any)); gym.todayAttendances.and.returnValue(of([])); gym.attendanceHistory.and.returnValue(of([])); gym.rejectedAccessHistory.and.returnValue(of([])); gym.expiringMemberships.and.returnValue(of([])); gym.expiredMemberships.and.returnValue(of([]));
     await TestBed.configureTestingModule({ imports: [GymReceptionComponent, NoopAnimationsModule, RouterTestingModule], providers: [
       { provide: GymService, useValue: gym },
       { provide: ToastrService, useValue: jasmine.createSpyObj('ToastrService', ['success', 'error']) },
@@ -30,6 +30,7 @@ describe('GymReceptionComponent', () => {
   });
   it('loads reception search through the Gym member endpoint', () => {
     expect(gym.memberProfiles).toHaveBeenCalled();
+    component.search = 'Ana'; component.filterClients();
     expect(component.filteredClients).toEqual([member]);
   });
   it('requires a membership selection when several active memberships grant access', () => {

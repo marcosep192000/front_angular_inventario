@@ -40,7 +40,7 @@ import { applyDuplicateResourceError } from '../../../shared/forms/duplicate-res
 import { InventoryConfigComponent } from '../inventory-config/inventory-config.component';
 import { ProductSuppliersDialogComponent } from '../product-suppliers/product-suppliers-dialog.component';
 import { DialogGenericComponent } from '../../../shared/genericsComponents/dialog-generic/dialog-generic.component';
-import { catchError, finalize, forkJoin, map, of, switchMap, timeout } from 'rxjs';
+import { catchError, finalize, forkJoin, map, of, startWith, switchMap, timeout, Observable } from 'rxjs';
 import { InventoryService } from '../../../services/inventory.service';
 import { UnitOfMeasure } from '../../../interfaces/inventory';
 import { normalizeOptionalBarcode } from './product-form.utils';
@@ -80,6 +80,7 @@ export class FormProductComponent implements OnInit, OnDestroy {
   loadingProduct = false;
   saving = false;
   units: UnitOfMeasure[] = [];
+  promotionConfiguration: import('../../../interfaces/inventory').ProductSaleConfiguration | null = null;
   productImages: ProductImage[] = [];
   loadingImages = false;
   uploadingImage = false;
@@ -103,6 +104,9 @@ export class FormProductComponent implements OnInit, OnDestroy {
   dataCategories: Category[] = [];
   dataMarca: Marca[] = [];
   dataSuplier: Supplier[] = [];
+  filteredMarcas$!: Observable<Marca[]>;
+  filteredSuppliers$!: Observable<Supplier[]>;
+  businessType = 'RETAIL';
   constructor(
     @Inject(MAT_DIALOG_DATA) public data: any,
     public dialogRef: MatDialogRef<FormProductComponent>,
@@ -122,6 +126,8 @@ export class FormProductComponent implements OnInit, OnDestroy {
       category: [1],
       marca: [1],
       provider: [1],
+      marcaSearch: [''],
+      providerSearch: [''],
       barCode: [''],
       name: ['', Validators.required],
       price: [
@@ -142,6 +148,16 @@ export class FormProductComponent implements OnInit, OnDestroy {
       tipoIva: ['IVA_21' as TipoIva, Validators.required],
       salePrice: [null, Validators.required],
       productUsefulness: ['', Validators.required],
+      promotionActive: [false],
+      promotionDiscountType: ['PORCENTAJE'],
+      promotionDiscountValue: [null],
+      promotionScope: ['PRODUCTO_COMPLETO'],
+      promotionPresentationId: [null],
+      promotionVariantId: [null],
+      promotionStartsOn: [null],
+      promotionEndsOn: [null],
+      promotionDescription: [''],
+      promotionCashOnly: [false],
     });
   }
 
@@ -150,6 +166,19 @@ export class FormProductComponent implements OnInit, OnDestroy {
     this.loadMarcas();
     this.loadSuplier();
     this.loadUnits();
+    this.filteredMarcas$ = this.formGroup.get('marcaSearch')!.valueChanges.pipe(
+      startWith(''), map(value => this.filterMarcas(String(value || ''))),
+    );
+    this.filteredSuppliers$ = this.formGroup.get('providerSearch')!.valueChanges.pipe(
+      startWith(''), map(value => this.filterSuppliers(String(value || ''))),
+    );
+    this.administracionService.obtenerEmpresa().subscribe({
+      next: empresa => {
+        this.businessType = empresa?.businessType || 'RETAIL';
+        if (this.businessType === 'GASTRONOMY' && this.data.updateProduct != null) this.loadGastronomy();
+      },
+      error: () => this.businessType = 'RETAIL',
+    });
 
     if (this.data.updateProduct != null) {
       this.loadingProduct = true;
@@ -173,7 +202,18 @@ export class FormProductComponent implements OnInit, OnDestroy {
               salePrice: datos.salePrice,
               productUsefulness: datos.productUsefulness,
               cloudPublished: datos.cloudPublished === true,
+              promotionActive: datos.promotionActive === true,
+              promotionDiscountType: datos.promotionDiscountType ?? 'PORCENTAJE',
+              promotionDiscountValue: datos.promotionDiscountValue ?? null,
+              promotionScope: datos.promotionScope ?? 'PRODUCTO_COMPLETO',
+              promotionPresentationId: datos.promotionPresentationId ?? null,
+              promotionVariantId: datos.promotionVariantId ?? null,
+              promotionStartsOn: datos.promotionStartsOn ?? null,
+              promotionEndsOn: datos.promotionEndsOn ?? null,
+              promotionDescription: datos.promotionDescription ?? '',
+              promotionCashOnly: datos.promotionCashOnly === true,
             });
+            this.loadPromotionConfiguration();
             this.calculatedSalePrice = Number(datos.salePrice || 0);
             this.precioVentaManual = true;
           },
@@ -184,7 +224,6 @@ export class FormProductComponent implements OnInit, OnDestroy {
           },
         });
       this.loadImages();
-      this.loadGastronomy();
     }
 
     ['price', 'productUsefulness', 'tipoIva'].forEach((controlName) => {
@@ -192,6 +231,29 @@ export class FormProductComponent implements OnInit, OnDestroy {
         if (!this.precioVentaManual) this.calcularPrecioAutomatico();
       });
     });
+  }
+
+  private loadPromotionConfiguration(): void {
+    const productId = Number(this.data.updateProduct); if (!productId) return;
+    this.inventoryService.getSaleConfiguration(productId).subscribe({ next: config => this.promotionConfiguration = config, error: () => this.toastr.warning('No se pudieron cargar las presentaciones para promociones.') });
+  }
+
+  onPromotionScopeChange(): void {
+    if (this.formGroup.get('promotionScope')?.value === 'PRODUCTO_COMPLETO') {
+      this.formGroup.patchValue({ promotionDiscountType: 'PORCENTAJE', promotionPresentationId: null, promotionVariantId: null });
+    }
+  }
+
+  promotionValid(): boolean {
+    if (!this.formGroup.get('promotionActive')?.value) return true;
+    const value = Number(this.formGroup.get('promotionDiscountValue')?.value);
+    const type = this.formGroup.get('promotionDiscountType')?.value;
+    const scope = this.formGroup.get('promotionScope')?.value;
+    const from = this.formGroup.get('promotionStartsOn')?.value; const until = this.formGroup.get('promotionEndsOn')?.value;
+    return Number.isFinite(value) && (type === 'PORCENTAJE' ? value >= 0 && value <= 100 : value > 0)
+      && !(scope === 'PRODUCTO_COMPLETO' && type !== 'PORCENTAJE')
+      && !(scope === 'PRESENTACION_ESPECIFICA' && !this.formGroup.get('promotionPresentationId')?.value)
+      && !(from && until && from > until);
   }
 
   loadCategories() {
@@ -202,6 +264,7 @@ export class FormProductComponent implements OnInit, OnDestroy {
   loadMarcas() {
     this.marcaService.allMarca().subscribe((marcas) => {
       this.dataMarca = marcas;
+      this.formGroup.get('marcaSearch')?.updateValueAndValidity({ emitEvent: true });
       console.log(this.dataMarca);
     });
   }
@@ -209,8 +272,21 @@ export class FormProductComponent implements OnInit, OnDestroy {
   loadSuplier() {
     this.supplierService.getAllSuppliers().subscribe((supplierInfo) => {
       this.dataSuplier = supplierInfo;
+      this.formGroup.get('providerSearch')?.updateValueAndValidity({ emitEvent: true });
       console.log(this.dataSuplier);
     });
+  }
+
+  private filterMarcas(text: string): Marca[] {
+    const term = text.trim().toLocaleLowerCase('es-AR');
+    return !term ? this.dataMarca : this.dataMarca.filter(item =>
+      `${item.id} ${item.marca || ''}`.toLocaleLowerCase('es-AR').includes(term));
+  }
+
+  private filterSuppliers(text: string): Supplier[] {
+    const term = text.trim().toLocaleLowerCase('es-AR');
+    return !term ? this.dataSuplier : this.dataSuplier.filter(item =>
+      `${item.id} ${item.name || ''}`.toLocaleLowerCase('es-AR').includes(term));
   }
 
   loadUnits(): void {
@@ -388,6 +464,7 @@ export class FormProductComponent implements OnInit, OnDestroy {
 
   save(): void {
     if (this.saving) return;
+    if (!this.promotionValid()) { this.toastr.warning('Revisá la configuración de la promoción.'); return; }
     if (this.formGroup.valid) {
       this.saving = true;
       const { baseUnitId, ...rawProductPayload } = this.formGroup.getRawValue();
@@ -452,6 +529,7 @@ export class FormProductComponent implements OnInit, OnDestroy {
 
   update(): void {
     if (this.saving) return;
+    if (!this.promotionValid()) { this.toastr.warning('Revisá la configuración de la promoción.'); return; }
     if (this.formGroup.invalid) {
       this.formGroup.markAllAsTouched();
       this.focusFirstInvalid();

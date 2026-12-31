@@ -11,7 +11,7 @@ let refreshRequest$: Observable<ResponseAcceso> | null = null;
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const tokenService = inject(TokenService);
   const http = inject(HttpClient);
-  const esApiPropia = req.url.startsWith(environments.baseURL);
+  const esApiPropia = req.url.startsWith(environments.baseURL) || req.url.startsWith('/api/v1/envases/');
   const esAcceso = /\/acceso(?:\/|$)|\/login(?:\/|$)|\/auth(?:\/|$)/i.test(req.url);
   const esLicencia = /\/license(?:\/|$)/i.test(req.url);
   const esSesionIndependiente = /\/gastronomy\/waiter\//i.test(req.url);

@@ -1,5 +1,6 @@
+import { EnvasesService } from '../../envases/envases.service';
 import { stockStatus } from './product-stock.utils';
-import { Component, OnInit, ViewChild, AfterViewInit } from '@angular/core';
+import { Component, ElementRef, OnInit, ViewChild } from '@angular/core';
 import { FormGroup, FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
@@ -19,7 +20,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { ProductService } from '../../../services/product.service';
 import { Product } from '../../../interfaces/Product';
 import { EMPTY, Subject } from 'rxjs';
-import { catchError, debounceTime, distinctUntilChanged, map, switchMap, tap } from 'rxjs/operators';
+import { catchError, debounceTime, distinctUntilChanged, filter, map, switchMap, tap } from 'rxjs/operators';
 import { FormProductComponent } from '../form-product/form-product.component';
 import { DialogGenericComponent } from '../../../shared/genericsComponents/dialog-generic/dialog-generic.component';
 import { IconComponent } from '../../../shared/dasboard/icon/icon.component';
@@ -52,10 +53,15 @@ import { ProviderProductImportDialogComponent } from '../provider-product-import
   styleUrl: './list-product.component.css',
 })
 export class ListProductComponent implements OnInit {
+  exporting = false;
   loading = false;
-  // busqueda
+  /** Texto editable; se limpia tras un escaneo sin perder el filtro aplicado. */
+  searchValue = '';
+  /** Criterio aplicado al backend; se conserva para paginar el resultado escaneado. */
   searchTerm = '';
-  private searchSubject = new Subject<string>();
+  private searchSubject = new Subject<{ value: string; revision: number }>();
+  private searchRevision = 0;
+  private loadRevision = 0;
 
   form!: FormGroup;
   pageSize = 10;
@@ -74,34 +80,49 @@ export class ListProductComponent implements OnInit {
   dataSource = new MatTableDataSource<Product>([]);
 
   @ViewChild(MatPaginator) paginator!: MatPaginator;
+  @ViewChild('buscadorProducto') buscadorProducto?: ElementRef<HTMLInputElement>;
 
   constructor(
+    readonly envases: EnvasesService,
     private productService: ProductService,
     public dialog: MatDialog,
     public license: LicenseService,
     private toastr: ToastrService,
   ) {}
 
+  async configurarEnvases(product: {id:number;name:string}) {
+    if (!this.envases.admin || !this.envases.activo()) return;
+    const { EnvasesDialog } = await import('../../envases/envases-dialog.component');
+    this.dialog.open(EnvasesDialog, {width:'600px',maxWidth:'95vw',maxHeight:'94dvh',autoFocus:false,
+      data:{mode:'Envases del producto',product}});
+  }
+
   ngOnInit(): void {
     this.getProducts(0, this.pageSize);
 
     this.searchSubject
       .pipe(
-        map((value) => value.trim().replace(/\s+/g, ' ')),
+        map((request) => ({ ...request, value: request.value.trim().replace(/\s+/g, ' ') })),
         debounceTime(400),
-        distinctUntilChanged(),
-        tap((value) => {
-          this.searchTerm = value;
+        distinctUntilChanged((previous, current) => previous.value === current.value),
+        filter((request) => request.revision === this.searchRevision),
+        tap((request) => {
+          this.searchTerm = request.value;
           this.pageIndex = 0;
         }),
-        switchMap((value) => this.productService.getProducts(0, this.pageSize, value).pipe(
-          catchError((err) => {
+        switchMap((request) => {
+          const loadRevision = ++this.loadRevision;
+          return this.productService.getProducts(0, this.pageSize, request.value).pipe(
+            map((res) => ({ res, loadRevision })),
+            catchError((err) => {
             console.error('Error al buscar productos', err);
             return EMPTY;
-          }),
-        )),
+            }),
+          );
+        }),
       )
-      .subscribe((res) => {
+      .subscribe(({ res, loadRevision }) => {
+        if (loadRevision !== this.loadRevision) return;
         this.dataSource.data = res.content;
         this.totalElements = res.totalElements;
         this.pageIndex = 0;
@@ -120,15 +141,18 @@ export class ListProductComponent implements OnInit {
   // 📦 CARGA CON PAGINACIÓN BACKEND
   // ============================
   getProducts(page: number = 0, size: number = 10, search: string = ''): void {
+    const loadRevision = ++this.loadRevision;
     this.loading = true;
     this.productService.getProducts(page, size, search).subscribe({
       next: (res) => {
+        if (loadRevision !== this.loadRevision) return;
         this.dataSource.data = res.content;
         this.totalElements = res.totalElements;
         this.pageIndex = page;
         this.loading = false;
       },
       error: (err) => {
+        if (loadRevision !== this.loadRevision) return;
         this.loading = false;
         console.error('Error al cargar productos', err);
       },
@@ -272,8 +296,48 @@ export class ListProductComponent implements OnInit {
   }
 
   onSearchChange(value: string): void {
+    this.searchValue = value;
     this.filterValue = value;
-    this.searchSubject.next(value);
+    this.searchSubject.next({ value, revision: ++this.searchRevision });
+  }
+
+  onSearchEnter(event: Event): void {
+    event.preventDefault();
+    const barcode = this.searchValue.trim();
+    if (!barcode) {
+      this.focusSearchInput();
+      return;
+    }
+
+    // Invalida el debounce pendiente mientras el lector físico escribe el código.
+    ++this.searchRevision;
+    this.searchTerm = barcode;
+    this.pageIndex = 0;
+    const loadRevision = ++this.loadRevision;
+    this.loading = true;
+    this.productService.getProducts(0, this.pageSize, barcode).subscribe({
+      next: (res) => {
+        if (loadRevision !== this.loadRevision) return;
+        this.dataSource.data = res.content;
+        this.totalElements = res.totalElements;
+        this.pageIndex = 0;
+        this.loading = false;
+        if (!res.totalElements) this.toastr.warning(`No se encontró un producto para el código ${barcode}.`);
+      },
+      error: (err) => {
+        if (loadRevision !== this.loadRevision) return;
+        this.loading = false;
+        console.error('Error al buscar producto por código de barras', err);
+        this.toastr.error('No se pudo buscar el producto escaneado. Intentá nuevamente.');
+      },
+    });
+    this.searchValue = '';
+    this.filterValue = '';
+    this.focusSearchInput();
+  }
+
+  private focusSearchInput(): void {
+    setTimeout(() => this.buscadorProducto?.nativeElement.focus());
   }
 
   claseStock(producto: Product): string {
@@ -309,6 +373,37 @@ export class ListProductComponent implements OnInit {
       : `${cantidad} ${producto.baseUnit?.symbol || 'un.'}`;
   }
 
+  promocionVigente(producto: Product): boolean {
+    if (!producto.promotionActive) return false;
+    const hoy = new Date();
+    const fechaLocal = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
+    const desde = producto.promotionStartsOn?.slice(0, 10);
+    const hasta = producto.promotionEndsOn?.slice(0, 10);
+    return (!desde || desde <= fechaLocal) && (!hasta || hasta >= fechaLocal);
+  }
+
+  promocionProgramada(producto: Product): boolean {
+    if (!producto.promotionActive) return false;
+    const hoy = new Date();
+    const fechaLocal = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
+    return (producto.promotionStartsOn?.slice(0, 10) ?? '') > fechaLocal;
+  }
+
+  precioPromocionalInformativo(producto: Product): number | null {
+    if (!this.promocionVigente(producto) || producto.promotionScope !== 'PRODUCTO_COMPLETO' || producto.promotionDiscountType !== 'PORCENTAJE') return null;
+    const precio = Number(producto.salePrice);
+    const porcentaje = Number(producto.promotionDiscountValue);
+    if (!Number.isFinite(precio) || !Number.isFinite(porcentaje) || porcentaje < 0 || porcentaje > 100) return null;
+    return Math.round(precio * 100 * (100 - porcentaje) / 100) / 100;
+  }
+
+  vencimientoPromocion(producto: Product): string | null {
+    const fecha = producto.promotionEndsOn?.slice(0, 10);
+    if (!fecha) return null;
+    const [anio, mes, dia] = fecha.split('-');
+    return anio && mes && dia ? `${dia}/${mes}/${anio}` : null;
+  }
+
   filterValue: string = '';
 
   onFilter(event: Event): void {
@@ -319,5 +414,20 @@ export class ListProductComponent implements OnInit {
     this.pageIndex = 0;
 
     this.getProducts(0, this.pageSize, this.filterValue);
+  }
+
+  exportProducts(): void {
+    if (this.exporting) return;
+    this.exporting = true;
+    this.productService.exportProducts().subscribe({
+      next: (file) => {
+        const url = URL.createObjectURL(file);
+        const link = document.createElement('a');
+        link.href = url; link.download = `productos-${new Date().toISOString().slice(0, 10)}.xlsx`;
+        link.click(); URL.revokeObjectURL(url);
+        this.toastr.success('Exportación de productos descargada.'); this.exporting = false;
+      },
+      error: () => { this.exporting = false; this.toastr.error('No se pudo exportar los productos.'); },
+    });
   }
 }

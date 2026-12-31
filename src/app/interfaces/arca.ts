@@ -7,6 +7,7 @@ export type FiscalAuthorizationStatus =
   | 'RECONCILIATION_REQUIRED'
   | 'ERROR';
 export type ArcaEnvironment = 'HOMOLOGACION' | 'PRODUCCION';
+export type TipoIva = 'IVA_0' | 'IVA_2_5' | 'IVA_5' | 'IVA_10_5' | 'IVA_21' | 'IVA_27' | 'EXENTO' | 'NO_GRAVADO' | 'NO_ALCANZADO';
 export type ReconciliationResult =
   'AUTHORIZED' | 'MISMATCH_MANUAL_REVIEW' | 'NOT_FOUND_SAFE_TO_RETRY' | string;
 export interface ArcaConfigurationRequest {
@@ -20,6 +21,7 @@ export interface ArcaConfigurationRequest {
   connectionTimeout: number;
   readTimeout: number;
   active: boolean;
+  shippingTipoIva?: TipoIva | null;
 }
 export interface ArcaConfigurationResponse extends ArcaConfigurationRequest {
   id?: number;

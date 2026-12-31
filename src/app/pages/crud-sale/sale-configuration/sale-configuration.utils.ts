@@ -87,7 +87,7 @@ export function baseQuantity(
   quantity: number,
   presentation?: ProductPresentation | null,
 ): number {
-  return quantity * (presentation?.conversionFactor || 1);
+  return quantity * (presentation?.baseQuantityPerPresentation ?? presentation?.conversionFactor ?? 1);
 }
 export function estimatedTotal(
   quantity: number,
@@ -131,11 +131,26 @@ export function validVariants(
 export function saleDetailPayload(item: {
   id: number;
   quantity: number;
+  tipoLinea?: 'PRODUCTO' | 'SERVICIO';
+  description?: string;
+  salePrice?: number;
+  tipoIva?: import('../../../interfaces/tipo-iva').TipoIva;
   advancedSale?: boolean;
   presentationId?: number | null;
   variantId?: number | null;
   inputUnitId?: number | null;
+  compositePromotionRequestId?: number | null;
+  descuentoTipo?: 'PORCENTAJE' | 'IMPORTE_FIJO' | null;
+  descuentoValor?: number | null;
 }) {
+  if (item.compositePromotionRequestId) {
+    return { compositePromotionRequestId: item.compositePromotionRequestId, quantity: item.quantity,
+      descuentoTipo: null, descuentoValor: null };
+  }
+  if (item.tipoLinea === 'SERVICIO') {
+    return { tipoLinea: 'SERVICIO', idProduct: null, quantity: item.quantity,
+      description: item.description, unitPriceAmount: item.salePrice, tipoIva: item.tipoIva, descuentoTipo:item.descuentoTipo ?? null, descuentoValor:item.descuentoValor ?? null };
+  }
   return item.advancedSale
     ? {
         idProduct: item.id,
@@ -143,8 +158,10 @@ export function saleDetailPayload(item: {
         inputUnitId: item.presentationId ? null : (item.inputUnitId ?? null),
         presentationId: item.presentationId ?? null,
         variantId: item.variantId ?? null,
+        descuentoTipo: item.descuentoTipo ?? null,
+        descuentoValor: item.descuentoValor ?? null,
       }
-    : { idProduct: item.id, amount: item.quantity };
+    : { idProduct: item.id, amount: item.quantity, descuentoTipo: item.descuentoTipo ?? null, descuentoValor: item.descuentoValor ?? null };
 }
 export function hasEnoughStock(requestedBase: number, available: number) {
   return requestedBase > 0 && requestedBase <= available;

@@ -1,6 +1,7 @@
 <form [formGroup]="formGroup">
 
     <div class="container__title">
+        <button type="button" class="header-close" aria-label="Cerrar" (click)="cancel()">×</button>
         
         <h2 class="title__color" mat-dialog-title><app-icon [iconSrc]="'assets/icons/group_person.png'" [iconAlt]="'Clientes'" [size]="'45px'">klklkl</app-icon>  {{ data.tipo === 'createClient' ? 'Crear Nuevo Cliente' : 'Actualizar
             Cliente' }}</h2>

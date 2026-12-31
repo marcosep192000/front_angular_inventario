@@ -28,7 +28,7 @@
   <table
     mat-table
     [dataSource]="dataSource"
-    class="mat-elevation-z8">
+    class="mat-elevation-z8 ip-table">
 
 
     <!-- ===================================================
@@ -54,6 +54,7 @@
 
       <td
         mat-cell
+        [class.ip-table-amount]="columnConfig[column]?.type === 'currency'"
         *matCellDef="let element">
 
         <ng-container
@@ -225,7 +226,7 @@
        PAGINADOR
   ====================================================== -->
 
-  <mat-paginator
+  <mat-paginator class="ip-table-paginator"
     *ngIf="enablePagination"
     [pageSize]="5"
     [pageSizeOptions]="[5, 10, 20]"

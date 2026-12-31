@@ -4,6 +4,8 @@ import { Supplier } from "./supplier";
 import { TipoIva } from './tipo-iva';
 import { UnitOfMeasure } from './inventory';
 
+export type PromotionDiscountType = 'PORCENTAJE' | 'IMPORTE_FIJO';
+
 export interface Product {
   id?: number;
   marca: Marca;
@@ -31,4 +33,14 @@ export interface Product {
   status: boolean ;
   cloudPublished?: boolean;
   fechaUltimaActualizacion:string;
+  promotionActive?: boolean;
+  promotionDiscountType?: PromotionDiscountType | null;
+  promotionDiscountValue?: number | null;
+  promotionStartsOn?: string | null;
+  promotionEndsOn?: string | null;
+  promotionDescription?: string | null;
+  promotionCashOnly?: boolean;
+  promotionScope?: 'PRODUCTO_COMPLETO' | 'PRESENTACION_ESPECIFICA' | null;
+  promotionPresentationId?: number | null;
+  promotionVariantId?: number | null;
 }

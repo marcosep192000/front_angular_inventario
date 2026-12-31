@@ -68,7 +68,8 @@
             <mat-form-field class="input marca">
               <mat-label>Proveedor</mat-label>
               <mat-select formControlName="provider">
-                <mat-option *ngFor="let item of dataSuplier" [value]="item.id">
+                <mat-option><input matInput [formControl]="$any(formGroup.get('providerSearch'))" placeholder="Buscar proveedor" (click)="$event.stopPropagation()" /></mat-option>
+                <mat-option *ngFor="let item of filteredSuppliers$ | async" [value]="item.id">
                   {{ item.id }}- {{ item.name }}
                 </mat-option>
               </mat-select>
@@ -143,7 +144,8 @@
             <mat-form-field class="input marca">
               <mat-label>Marca</mat-label>
               <mat-select formControlName="marca">
-                <mat-option *ngFor="let item of dataMarca" [value]="item.id">
+                <mat-option><input matInput [formControl]="$any(formGroup.get('marcaSearch'))" placeholder="Buscar marca" (click)="$event.stopPropagation()" /></mat-option>
+                <mat-option *ngFor="let item of filteredMarcas$ | async" [value]="item.id">
                   {{ item.id }}- {{ item.marca }}
                 </mat-option>
               </mat-select>
@@ -309,6 +311,20 @@
         <mat-slide-toggle formControlName="cloudPublished">Publicar en Pixels Pedidos</mat-slide-toggle>
       </section>
 
+      <section class="promotion-extension">
+        <div class="promotion-extension__heading"><mat-icon>local_offer</mat-icon><span><strong>Promociones</strong><small>El precio habitual del producto no se modifica.</small></span><mat-slide-toggle formControlName="promotionActive">Activar promoción</mat-slide-toggle></div>
+        <div class="promotion-extension__fields" *ngIf="formGroup.get('promotionActive')?.value">
+          <mat-form-field appearance="outline"><mat-label>Alcance</mat-label><mat-select formControlName="promotionScope" (selectionChange)="onPromotionScopeChange()"><mat-option value="PRODUCTO_COMPLETO">Producto completo</mat-option><mat-option value="PRESENTACION_ESPECIFICA" [disabled]="!data.updateProduct">Presentación específica</mat-option></mat-select></mat-form-field>
+          <mat-form-field appearance="outline"><mat-label>Tipo</mat-label><mat-select formControlName="promotionDiscountType"><mat-option value="PORCENTAJE">Descuento porcentual</mat-option><mat-option value="IMPORTE_FIJO" [disabled]="formGroup.get('promotionScope')?.value === 'PRODUCTO_COMPLETO'">Precio final promocional</mat-option></mat-select></mat-form-field>
+          <mat-form-field appearance="outline"><mat-label>{{ formGroup.get('promotionDiscountType')?.value === 'PORCENTAJE' ? 'Porcentaje' : 'Precio final' }}</mat-label><input matInput type="number" min="0" step="0.01" formControlName="promotionDiscountValue" /><span matSuffix>{{ formGroup.get('promotionDiscountType')?.value === 'PORCENTAJE' ? '%' : '$' }}</span></mat-form-field>
+          <mat-form-field appearance="outline" *ngIf="formGroup.get('promotionScope')?.value === 'PRESENTACION_ESPECIFICA'"><mat-label>Presentación</mat-label><mat-select formControlName="promotionPresentationId"><mat-option *ngFor="let p of promotionConfiguration?.presentations" [value]="p.id">{{ p.name }}{{ p.salePrice != null ? (' · ' + (p.salePrice | currency:'ARS')) : '' }}</mat-option></mat-select></mat-form-field>
+          <mat-form-field appearance="outline" *ngIf="formGroup.get('promotionScope')?.value === 'PRESENTACION_ESPECIFICA' && promotionConfiguration?.variants?.length"><mat-label>Variante (opcional)</mat-label><mat-select formControlName="promotionVariantId"><mat-option [value]="null">Todas las variantes</mat-option><mat-option *ngFor="let v of promotionConfiguration?.variants" [value]="v.id">{{ v.sku }}</mat-option></mat-select></mat-form-field>
+          <mat-form-field appearance="outline"><mat-label>Inicio</mat-label><input matInput type="date" formControlName="promotionStartsOn" /></mat-form-field><mat-form-field appearance="outline"><mat-label>Fin</mat-label><input matInput type="date" formControlName="promotionEndsOn" /></mat-form-field>
+          <mat-form-field appearance="outline" class="promotion-extension__description"><mat-label>Descripción</mat-label><input matInput maxlength="255" formControlName="promotionDescription" /></mat-form-field><mat-slide-toggle formControlName="promotionCashOnly">Sólo pago 100% efectivo</mat-slide-toggle>
+        </div>
+        <p class="promotion-extension__summary" *ngIf="formGroup.get('promotionActive')?.value">{{ formGroup.get('promotionScope')?.value === 'PRODUCTO_COMPLETO' ? 'Promoción porcentual para todo el producto.' : 'Promoción aplicada únicamente a la presentación seleccionada.' }}</p>
+      </section>
+
       <section class="inventory-extension" *ngIf="data.updateProduct">
         <div>
           <mat-icon>straighten</mat-icon
@@ -348,7 +364,7 @@
         </button>
       </section>
 
-      <section class="gastronomy-extension" *ngIf="data.updateProduct">
+      <section class="gastronomy-extension" *ngIf="businessType === 'GASTRONOMY' && data.updateProduct">
         <div class="gastronomy-heading"><div><mat-icon>restaurant_menu</mat-icon><span><strong>Configuración gastronómica</strong><small>Grupos y opciones para este producto.</small></span></div><button mat-stroked-button color="primary" type="button" (click)="openGroup()"><mat-icon>add</mat-icon>Agregar grupo</button></div>
         <p class="image-empty" *ngIf="!loadingGastronomy && !gastronomyGroups.length">Este producto no tiene opciones gastronómicas configuradas.</p>
         <div class="gastronomy-editor" *ngIf="showGroupEditor">

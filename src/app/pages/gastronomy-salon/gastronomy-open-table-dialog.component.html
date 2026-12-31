@@ -1,5 +1,5 @@
 <section class="open-table-dialog">
-  <h2 mat-dialog-title>Abrir mesa</h2>
+  <header class="open-table-dialog__header"><h2 mat-dialog-title>Abrir mesa</h2><button mat-icon-button type="button" aria-label="Cerrar" (click)="cancel()" [disabled]="opening">×</button></header>
   <mat-dialog-content>
     <strong>{{ data.table.name }}</strong>
     <p>¿Deseás abrir una nueva comanda para esta mesa?</p>

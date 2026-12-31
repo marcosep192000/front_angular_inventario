@@ -1,9 +1,9 @@
 :host { display:block; width:100%; min-width:0; max-width:100%; }
 .courier-dialog { box-sizing:border-box; width:100%; min-width:0; max-width:100%; color:#34243f; }
-.courier-dialog > header { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; padding-bottom:14px; border-bottom:1px solid #e6deed; }
+.courier-dialog > header { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; margin:-16px -16px 0; padding:18px 22px; border-bottom:0; color:#fff; background:linear-gradient(135deg, #39216d, #7955bb); }
 .courier-dialog > header > div { min-width:0; }
-.courier-dialog > header p { margin:0 0 4px; color:#72508e; font-size:.69rem; font-weight:900; letter-spacing:.1em; }
-.courier-dialog h2,.courier-dialog h3 { margin:0; color:#3c2459; }
+.courier-dialog > header p { margin:0 0 4px; color:#fff; font-size:.69rem; font-weight:900; letter-spacing:.1em; opacity:.85; }
+.courier-dialog h2,.courier-dialog h3 { margin:0; color:#3c2459; }.courier-dialog > header h2,.courier-dialog > header button { color:#fff; }
 .courier-dialog h2 { overflow-wrap:anywhere; font-size:1.3rem; }
 .courier-dialog h3 { font-size:.93rem; }
 .courier-dialog__form { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) auto; align-items:start; gap:12px; padding:18px 0; }
@@ -42,5 +42,5 @@
 .courier-dialog__actions button,.courier-dialog__employee button { min-height:36px; }
 .courier-dialog__employee { gap:12px; padding-top:6px; }
 .courier-dialog__employee mat-form-field { margin:0; }
-@media (max-width:620px) { .courier-dialog { padding:12px; }.courier-dialog__form { gap:10px; }.courier-dialog__list article { padding:14px 12px; }.courier-dialog__actions { gap:6px; } }
+@media (max-width:620px) { .courier-dialog { padding:12px; }.courier-dialog > header { margin:-12px -12px 0; padding:16px; }.courier-dialog__form { gap:10px; }.courier-dialog__list article { padding:14px 12px; }.courier-dialog__actions { gap:6px; } }
 @media (max-width:620px) { .courier-dialog { width:auto; }.courier-dialog__form { grid-template-columns:1fr; gap:0; }.courier-dialog__form-actions { padding-top:0; }.courier-dialog__form-actions button[mat-raised-button] { flex:1; }.courier-dialog__list { max-height:260px; }.courier-dialog__list article { grid-template-columns:minmax(0,1fr) auto; }.courier-dialog__actions { grid-column:1/-1; justify-content:flex-end; padding-top:2px; }.courier-dialog__employee { flex-wrap:wrap; }.courier-dialog__employee mat-form-field { flex-basis:100%; } }

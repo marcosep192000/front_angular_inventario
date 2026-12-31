@@ -5,6 +5,9 @@
   box-sizing: border-box;
 }
 .cobro-dialogo {
+  display: flex;
+  height: min(720px, calc(100dvh - 24px));
+  flex-direction: column;
   width: 100%;
   max-width: 820px;
   min-width: 0;
@@ -22,11 +25,14 @@ footer {
   align-items: center;
 }
 .cobro-dialogo header {
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 12px;
   padding: 21px 24px;
   color: #fff;
   background: linear-gradient(135deg, #482488, #7850ba);
 }
+.dialog-close { color: #fff; }
 .cobro-dialogo header p {
   margin: 0 0 4px;
   font-size: 11px;
@@ -50,7 +56,11 @@ footer {
   font-size: 22px;
 }
 main {
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 22px 24px;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 .pagos-titulo {
   justify-content: space-between;
@@ -65,16 +75,27 @@ main {
   font-size: 13px;
 }
 .pago-fila {
-  gap: 10px;
+  display: grid;
+  gap: 12px;
   margin-bottom: 10px;
   padding: 12px;
   border: 1px solid #ede8f4;
   border-radius: 12px;
   background: #fcfbfe;
 }
-.pago-fila mat-form-field {
+.pago-principal {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(180px, .65fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+.pago-campos-principales {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.pago-principal mat-form-field {
   margin: 0;
-  flex: 1;
   min-width: 0;
 }
 .numero-pago {
@@ -90,11 +111,18 @@ main {
   font-weight: 800;
 }
 .sin-referencia {
-  flex: 1;
   color: #887e92;
   font-size: 12px;
   font-style: italic;
 }
+.cheque-datos { display: grid; gap: 12px; padding: 14px; border: 1px solid #ded3ee; border-radius: 10px; background: #fff; }
+.cheque-encabezado { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #43276d; }
+.cheque-encabezado button { flex: 0 0 auto; }
+.cheque-encabezado mat-icon { margin-right: 5px; font-size: 18px; vertical-align: middle; }
+.cheque-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.cheque-grid label { display: grid; min-width: 0; gap: 5px; color: #5f506f; font-size: 12px; font-weight: 700; }
+.cheque-grid input, .cheque-grid select { box-sizing: border-box; width: 100%; min-width: 0; padding: 9px 10px; border: 1px solid #d7cce4; border-radius: 7px; background: #fff; font: inherit; color: #30233f; }
+.cheque-datos small { color: #a33b48; }
 .eliminar-pago {
   color: #b82f40;
   background: #fdecef;
@@ -153,6 +181,7 @@ main {
   font-size: 19px;
 }
 footer {
+  flex: 0 0 auto;
   justify-content: flex-end;
   gap: 10px;
   padding: 16px 24px;
@@ -172,16 +201,8 @@ footer button {
     padding-left: 16px;
     padding-right: 16px;
   }
-  .pago-fila {
-    align-items: stretch;
-    flex-wrap: wrap;
-  }
-  .pago-fila mat-form-field {
-    min-width: calc(50% - 30px);
-  }
-  .sin-referencia {
-    min-width: calc(100% - 45px);
-  }
+  .pago-principal { grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; }
+  .pago-referencia, .sin-referencia { grid-column: 2 / 3; }
   .totales {
     align-items: stretch;
     flex-direction: column;
@@ -194,7 +215,6 @@ footer button {
 @media (max-width: 560px) {
   .cobro-dialogo header {
     align-items: flex-start;
-    gap: 12px;
   }
   .total-venta {
     flex: 0 0 auto;
@@ -208,12 +228,10 @@ footer button {
   footer button {
     width: 100%;
   }
-  .pago-fila mat-form-field,
-  .sin-referencia {
-    flex: 1 1 calc(100% - 45px);
-    min-width: 0;
-  }
-  .eliminar-pago {
-    align-self: center;
-  }
+  .pago-principal { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .pago-campos-principales { grid-template-columns: 1fr; }
+  .pago-referencia, .sin-referencia { grid-column: 2 / 3; }
+  .cheque-encabezado { align-items: flex-start; flex-direction: column; }
+  .cheque-encabezado button { margin-left: -8px; }
+  .cheque-grid { grid-template-columns: 1fr; }
 }

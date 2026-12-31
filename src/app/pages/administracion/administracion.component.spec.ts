@@ -7,6 +7,7 @@ import { ToastrService } from 'ngx-toastr';
 import { UiRefreshService } from '../../services/ui-refresh.service';
 import { LicenseService } from '../../services/license.service';
 import { Router } from '@angular/router';
+import { CajaService } from '../../services/caja.service';
 import { Empresa } from '../../interfaces/administracion';
 
 describe('AdministracionComponent empresa', () => {
@@ -39,6 +40,8 @@ describe('AdministracionComponent empresa', () => {
       'guardarEmpresa',
       'obtenerLogo',
       'listarUsuarios',
+      'obtenerFotoUsuario',
+      'crearUsuario',
     ]);
     token = jasmine.createSpyObj<TokenService>('TokenService', [
       'getAuthorities',
@@ -50,6 +53,7 @@ describe('AdministracionComponent empresa', () => {
     ]);
     router = jasmine.createSpyObj<Router>('Router', ['navigate']);
     component = new AdministracionComponent(
+      { consultar: () => of(false) } as any,
       new FormBuilder(),
       api,
       token,
@@ -59,6 +63,9 @@ describe('AdministracionComponent empresa', () => {
       ]),
       { snapshot: null } as unknown as LicenseService,
       router,
+      jasmine.createSpyObj<CajaService>('CajaService', ['getPuntosCaja', 'getConfiguracionPuntoCaja', 'getCajas', 'actualizarConfiguracionPuntoCaja']),
+      jasmine.createSpyObj('TelegramNotificationService', ['test']),
+      jasmine.createSpyObj('BackupAdminService', ['list']),
     );
   });
 
@@ -67,6 +74,36 @@ describe('AdministracionComponent empresa', () => {
     component.cargarEmpresa();
     expect(component.empresaExiste).toBeTrue();
     expect(component.empresaForm.controls.name.value).toBe(empresa.name);
+  });
+
+  it('usa inicial segura para usuarios históricos con campos nulos o vacíos', () => {
+    expect(component.inicialUsuario({ nombre: null, apellido: '  Pérez ', email: null })).toBe('P');
+    expect(component.inicialUsuario({ nombre: ' ', apellido: null, email: 'usuario@test.local' })).toBe('U');
+    expect(component.inicialUsuario({ nombre: null, apellido: '  ', email: null })).toBe('U');
+  });
+
+  it('no consulta fotos inexistentes y conserva usuarios históricos administrables', () => {
+    const historico = { id: 8, nombre: null, apellido: null, email: null, role: 'VENDEDOR' as const, enabled: true, empresaId: 1, fotoUrl: null };
+    api.listarUsuarios.and.returnValue(of([historico]));
+    component.cargarUsuarios();
+    component.editarUsuario(historico);
+    expect(component.usuarios).toEqual([historico]);
+    expect(component.editandoUsuario).toBe(historico);
+    expect(api.obtenerFotoUsuario).not.toHaveBeenCalled();
+  });
+
+  it('permite crear consecutivamente segundo y tercer usuario con datos válidos', () => {
+    const second = { id: 2, nombre: 'Segundo', apellido: 'Usuario', email: 'segundo@test.local', role: 'VENDEDOR' as const, enabled: true, empresaId: 1 };
+    const third = { id: 3, nombre: 'Tercer', apellido: 'Usuario', email: 'tercero@test.local', role: 'VENDEDOR' as const, enabled: true, empresaId: 1 };
+    component.esAdmin = true;
+    api.crearUsuario.and.returnValues(of(second), of(third));
+    api.listarUsuarios.and.returnValue(of([second, third]));
+    component.usuarioForm.patchValue({ nombre: second.nombre, apellido: second.apellido, email: second.email, password: 'Clave123' });
+    component.guardarUsuario();
+    component.usuarioForm.patchValue({ nombre: third.nombre, apellido: third.apellido, email: third.email, password: 'Clave123' });
+    component.guardarUsuario();
+    expect(api.crearUsuario).toHaveBeenCalledTimes(2);
+    expect(component.usuarios).toEqual([second, third]);
   });
 
   it('carga y guarda el perfil retail clothing con sus enums', () => {

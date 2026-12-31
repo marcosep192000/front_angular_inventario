@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { environments } from '../../environments/environments';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { Movimiento } from '../interfaces/Movimiento';
 import { MovimientoDetalle } from '../interfaces/movimiento-detalle';
@@ -18,8 +18,9 @@ base : string = environments.baseURL;
     return this.http.get<Movimiento[]>(`${this.base}cajas/movimiento`);
   }
 
-  create(mov: Movimiento): Observable<Movimiento> {
-    return this.http.post<Movimiento>(`${this.base}cajas/movimiento/crear`, mov);
+  create(mov: Movimiento, idempotencyKey?: string): Observable<Movimiento> {
+    const headers = idempotencyKey ? new HttpHeaders({ 'X-Idempotency-Key': idempotencyKey }) : undefined;
+    return this.http.post<Movimiento>(`${this.base}cajas/movimiento/crear`, mov, { headers });
   }
   getDetalle(id:number){
 

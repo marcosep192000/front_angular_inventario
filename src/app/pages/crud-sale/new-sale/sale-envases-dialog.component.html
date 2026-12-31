@@ -1,0 +1,17 @@
+<div class="envases-dialog">
+  <header><mat-icon>recycling</mat-icon><div><h2>Envases retornables</h2><p>Confirmá el intercambio de esta venta</p></div></header>
+  <mat-dialog-content>
+    <div class="hint">Entregados al cliente: indicá cuántos envases vacíos devuelve.</div>
+    @for (row of data.rows; track row.type.id) {
+      <div class="envase-row"><span><strong>{{ row.type.name }}</strong><small>Requeridos: {{ row.required }} · Garantía: {{ row.type.replacement_value | currency:'ARS' }}</small></span>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Vacíos devueltos</mat-label><input matInput type="number" min="0" [max]="row.required" [(ngModel)]="returned[row.type.id]"></mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Garantía cobrada</mat-label><input matInput type="number" min="0" [max]="row.required" [(ngModel)]="guaranteed[row.type.id]"></mat-form-field>
+      </div>
+    }
+    @if (data.consumidorFinal) {
+      <div class="responsable"><mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Nombre</mat-label><input matInput [(ngModel)]="firstName"></mat-form-field><mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Apellido</mat-label><input matInput [(ngModel)]="lastName"></mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Teléfono (opcional)</mat-label><input matInput [(ngModel)]="phone"></mat-form-field></div>
+    }
+  </mat-dialog-content>
+  <mat-dialog-actions align="end"><button mat-button mat-dialog-close>Cancelar</button><button mat-flat-button color="primary" [disabled]="!valid" (click)="accept()">Continuar venta</button></mat-dialog-actions>
+</div>

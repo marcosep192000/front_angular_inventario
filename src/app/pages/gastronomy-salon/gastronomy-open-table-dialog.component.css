@@ -1,3 +1,4 @@
 .open-table-dialog { min-width: 280px; }
+.open-table-dialog__header { display:flex; align-items:flex-start; justify-content:space-between; margin:0 -24px; padding:18px 22px; color:#fff; background:linear-gradient(135deg, #39216d, #7955bb); }.open-table-dialog__header h2 { margin:0; color:#fff; }.open-table-dialog__header button { color:#fff; }
 .open-table-dialog p { margin: 10px 0 0; color: #655d6d; }
 mat-spinner { display: inline-block; }

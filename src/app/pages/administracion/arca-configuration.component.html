@@ -90,6 +90,21 @@
         ><mat-label>Timeout de respuesta (seg.)</mat-label
         ><input matInput type="number" formControlName="readTimeout"
       /></mat-form-field>
+      <mat-form-field>
+        <mat-label>Clasificación fiscal habitual del envío</mat-label>
+        <mat-select formControlName="shippingTipoIva">
+          <mat-option [value]="null">Sin configurar</mat-option>
+          <mat-option value="IVA_0">IVA 0%</mat-option>
+          <mat-option value="IVA_2_5">IVA 2,5%</mat-option>
+          <mat-option value="IVA_5">IVA 5%</mat-option>
+          <mat-option value="IVA_10_5">IVA 10,5%</mat-option>
+          <mat-option value="IVA_21">IVA 21%</mat-option>
+          <mat-option value="IVA_27">IVA 27%</mat-option>
+          <mat-option value="EXENTO">Exento</mat-option>
+          <mat-option value="NO_GRAVADO">No gravado</mat-option>
+        </mat-select>
+        <mat-hint>No se aplica automáticamente a pedidos mixtos.</mat-hint>
+      </mat-form-field>
     </div>
     <p class="security">
       <mat-icon>security</mat-icon>La contraseña se recibe exclusivamente desde

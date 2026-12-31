@@ -27,5 +27,10 @@ export interface PagoContadoRequest {
   fechaCobro?: string;
 
   observacionCheque?: string;
+  origenCheque?: 'PROPIO' | 'TERCERO' | 'NO_DETERMINADO';
+  cuentaBancariaId?: number;
+  chequeraId?: number;
+  chequeTerceroId?: number;
+  requestId?: string;
 
 }

@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, Inject, OnInit, Optional } from '@angular/core';
+import { finalize, forkJoin, Observable } from 'rxjs';
 import {
   VerPagosFacturaComponent
 } from './ver-pagos-factura/ver-pagos-factura.component';
@@ -28,10 +29,13 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { MatTableModule } from '@angular/material/table';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatExpansionModule } from '@angular/material/expansion';
+import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 
 import { ToastrModule, ToastrService } from 'ngx-toastr';
 
 import { Supplier } from '../../../../interfaces/supplier';
+import { BancoService, ChequeTercero, CuentaBancaria, Chequera, ChequeraNumero } from '../../../../services/banco.service';
 
 import { ChequeProveedor } from '../../../../interfaces/cheque-proveedor';
 
@@ -43,10 +47,17 @@ import {
 import { FacturasProveedor } from '../../../../interfaces/facturasProveedor';
 
 import { SupplierPaymentService } from '../../../../services/supplier-payment.service';
+import { ChequeProveedorEstadoRequest } from '../../../../services/supplier-payment.service';
+import { ChequeAccionDialogComponent, AccionCheque, ConfirmacionPagoProveedor } from './cheque-accion-dialog/cheque-accion-dialog.component';
 
 import { SupplierService } from '../../../../services/supplier.service';
+import { environments } from '../../../../../environments/environments';
 
 import { VerDetalleFacturaComponent } from './ver-detalle-factura/ver-detalle-factura.component';
+import { SupplierCreditApplicationDialogComponent } from './supplier-credit-application-dialog.component';
+import { SupplierReturnDialogComponent } from './supplier-return-dialog.component';
+import { SupplierCreditApplicationHistory, SupplierCreditBalance, SupplierReturn, SupplierReturnableDetail } from '../../../../interfaces/supplier-return';
+import { TokenService } from '../../../../services/token.service';
 
 // =========================================================
 // REQUEST PAGO
@@ -84,6 +95,27 @@ interface PagoContadoRequest {
   fechaCobro?: string;
 
   observacionCheque?: string;
+  origenCheque?: 'PROPIO' | 'TERCERO' | 'NO_DETERMINADO';
+  cuentaBancariaId?: number;
+  chequeraId?: number;
+  chequeTerceroId?: number;
+  requestId?: string;
+}
+
+interface CreditInvoiceGroup {
+  invoiceProviderId: number;
+  invoiceNumber: string;
+  credits: SupplierCreditBalance[];
+  generatedAmount: number;
+  appliedAmount: number;
+  availableAmount: number;
+}
+
+interface CreditTargetInvoice {
+  facturaId: number;
+  numeroFactura: string;
+  saldo: number;
+  condicion: 'CONTADO' | 'CTA_CTE';
 }
 
 // =========================================================
@@ -121,6 +153,8 @@ interface PagoContadoRequest {
     MatProgressSpinnerModule,
 
     MatTooltipModule,
+    MatExpansionModule,
+    MatSnackBarModule,
 
     ToastrModule,
   ],
@@ -153,20 +187,19 @@ export class PaySupplierComponent implements OnInit {
   // =========================================================
 
   cuentaCorriente: CuentaCorrienteProveedor | null = null;
-
-  saldoCuentaCorriente = 0;
-
-  totalFacturado = 0;
-
-  totalPagado = 0;
-
-  totalPendiente = 0;
+  creditosProveedor: SupplierCreditBalance[] = [];
+  aplicacionesCredito: Record<number, SupplierCreditApplicationHistory[]> = {};
+  devolucionesProveedor: SupplierReturn[] = [];
+  facturasConDevolucionesConfirmadas = new Set<number>();
+  gruposCreditoPorFactura: CreditInvoiceGroup[] = [];
+  resumenCreditosProveedor: Pick<CreditInvoiceGroup,'generatedAmount'|'appliedAmount'|'availableAmount'> = { generatedAmount: 0, appliedAmount: 0, availableAmount: 0 };
 
   // =========================================================
   // CHEQUES
   // =========================================================
 
   cheques: ChequeProveedor[] = [];
+  private readonly chequesEnProceso = new Set<number>();
 
   // =========================================================
   // FORMULARIO DE PAGO
@@ -179,6 +212,14 @@ export class PaySupplierComponent implements OnInit {
   mostrarDatosCheque = false;
 
   procesandoPago = false;
+  confirmandoPago = false;
+  cuentasCheque: CuentaBancaria[]=[]; chequerasCheque: Chequera[]=[]; siguienteCheque=''; chequeraPago?:Chequera; numerosChequera:ChequeraNumero[]=[]; readonly emisionChequePropioHabilitada=environments.ownSupplierCheckDevelopmentEnabled===true;
+  chequesTercerosDisponibles: ChequeTercero[]=[];
+  chequeTerceroSeleccionado?: ChequeTercero;
+  cargandoChequesTerceros=false;
+  advertenciaChequeTercero='';
+  esChequeTercero=false;
+  readonly chequesTercerosExcedidos=new Set<number>();
 
   // =========================================================
   // ESTADOS
@@ -225,6 +266,8 @@ export class PaySupplierComponent implements OnInit {
 
     'pagado',
 
+    'credito',
+
     'saldo',
 
     'estado',
@@ -262,12 +305,15 @@ export class PaySupplierComponent implements OnInit {
     private supplierPaymentService: SupplierPaymentService,
 
     private supplierService: SupplierService,
+    private bancoService: BancoService,
 
     private fb: FormBuilder,
 
     private toastr: ToastrService,
+    private snackBar: MatSnackBar,
 
     private dialog: MatDialog,
+    private token: TokenService,
 
     @Optional()
     @Inject(MAT_DIALOG_DATA)
@@ -292,6 +338,21 @@ export class PaySupplierComponent implements OnInit {
 
     this.obtenerProveedor();
   }
+  get puedeGestionarCreditos(): boolean { const roles=this.token.getAuthorities(); return roles.includes('ADMIN')||roles.includes('ROLE_ADMIN')||this.token.hasPermission('PROVEEDORES_CREDITOS_GESTIONAR'); }
+  get puedeRegistrarDevoluciones(): boolean { const roles=this.token.getAuthorities(); return roles.includes('ADMIN')||roles.includes('ROLE_ADMIN')||this.token.hasPermission('PROVEEDORES_DEVOLUCIONES_REGISTRAR'); }
+  registrarDevolucionFactura(factura: FacturasProveedor | FacturaCuentaCorriente): void { const invoiceId=this.obtenerIdFactura(factura); if(!invoiceId||!this.proveedorId)return; forkJoin({lines:this.supplierPaymentService.getReturnableDetails(invoiceId),facturas:this.supplierPaymentService.getAllFacturasProveedor(this.proveedorId)}).subscribe({next:({lines,facturas})=>{if(!this.hayCantidadesDevolvibles(lines)){this.mostrarSinProductosDevolvibles();return;}const facturaActual=(facturas||[]).find(item=>item.id===invoiceId);if(!facturaActual||facturaActual.deudaNetaPendiente==null){this.toastr.error('No se pudo determinar la deuda neta actual de la factura.');return;}this.abrirDevolucion(invoiceId,lines,Number(facturaActual.deudaNetaPendiente));},error:()=>this.toastr.error('No se pudieron consultar las líneas devolvibles o la deuda neta actual.')}); }
+  private abrirDevolucion(invoiceId:number, lines:SupplierReturnableDetail[], deudaNetaPendiente:number): void { this.dialog.open(SupplierReturnDialogComponent,{width:'760px',maxWidth:'95vw',maxHeight:'92vh',disableClose:true,data:{invoiceId,providerId:this.proveedorId,returnableDetails:lines,deudaNetaPendiente}}).afterClosed().subscribe(r=>{if(r?.saved){this.cargarFacturas();this.cargarCuentaCorriente();this.cargarCreditosProveedor();this.cargarDevolucionesConfirmadas();}}); }
+  private hayCantidadesDevolvibles(lines: SupplierReturnableDetail[]): boolean { return (lines || []).some(line => Number(line.availableQuantity) > 0); }
+  private mostrarSinProductosDevolvibles(): void { this.snackBar.open('No hay productos disponibles para devolver. Toda la mercadería de esta factura ya fue devuelta.', 'Cerrar', { duration: 6000 }); }
+  cargarCreditosProveedor(): void { if(!this.proveedorId)return; this.supplierPaymentService.getSupplierCredits(this.proveedorId).subscribe({next:credits=>{this.creditosProveedor=Array.isArray(credits)?credits:[];this.recalcularGruposCredito();this.aplicacionesCredito={};this.creditosProveedor.forEach(c=>this.supplierPaymentService.getSupplierCreditApplications(c.supplierReturnId).subscribe({next:a=>this.aplicacionesCredito[c.supplierReturnId]=Array.isArray(a)?a:[],error:error=>console.error('Error cargando historial de crédito:',error)}));},error:error=>{console.error('Error cargando créditos a favor:',error);this.creditosProveedor=[];this.aplicacionesCredito={};this.recalcularGruposCredito();}}); }
+  cargarDevolucionesConfirmadas(): void { if(!this.proveedorId)return; this.supplierPaymentService.getSupplierReturns(this.proveedorId).subscribe({next:(returns: SupplierReturn[])=>{this.devolucionesProveedor=returns||[];this.facturasConDevolucionesConfirmadas=new Set(this.devolucionesProveedor.filter(item=>item.status==='CONFIRMED').map(item=>item.invoiceProviderId));},error:()=>{this.devolucionesProveedor=[];this.facturasConDevolucionesConfirmadas=new Set();}}); }
+  tieneDevolucionesConfirmadas(factura: FacturasProveedor | FacturaCuentaCorriente): boolean { return this.facturasConDevolucionesConfirmadas.has(this.obtenerIdFactura(factura)); }
+  aplicarCredito(credit:SupplierCreditBalance):void { const invoices=this.facturasElegiblesParaCredito(); if(!invoices.length){this.toastr.info('No hay facturas con deuda neta pendiente.');return;} this.dialog.open(SupplierCreditApplicationDialogComponent,{width:'440px',maxWidth:'94vw',disableClose:true,data:{credit,invoices}}).afterClosed().subscribe(r=>{if(r?.saved){this.cargarCreditosProveedor();this.cargarCuentaCorriente();this.cargarFacturas();}}); }
+  private facturasElegiblesParaCredito(): CreditTargetInvoice[] { const destino=new Map<number,CreditTargetInvoice>(); this.facturas.forEach(factura=>this.agregarFacturaElegible(destino,factura.id,factura.idInvoice,Number(factura.deudaNetaPendiente??0),'CONTADO',factura.estadoCancelacion)); this.facturasCuentaCorriente.forEach(factura=>this.agregarFacturaElegible(destino,factura.facturaId,factura.numeroFactura,Number(factura.deudaNetaPendiente??factura.saldo??0),'CTA_CTE',factura.estadoCancelacion??factura.estado)); return [...destino.values()]; }
+  private agregarFacturaElegible(destino: Map<number,CreditTargetInvoice>, facturaId:number, numeroFactura:string, saldo:number, condicion:'CONTADO'|'CTA_CTE', estado?:string): void { if(!facturaId||!Number.isFinite(saldo)||saldo<=0||String(estado??'').toUpperCase()==='ANULADA'||destino.has(facturaId))return; destino.set(facturaId,{facturaId,numeroFactura,saldo,condicion}); }
+  private recalcularGruposCredito(): void { const groups=new Map<number,CreditInvoiceGroup>();for(const credit of this.creditosProveedor){let group=groups.get(credit.invoiceProviderId);if(!group){group={invoiceProviderId:credit.invoiceProviderId,invoiceNumber:this.numeroFacturaCredito(credit.invoiceProviderId),credits:[],generatedAmount:0,appliedAmount:0,availableAmount:0};groups.set(credit.invoiceProviderId,group);}group.credits.push(credit);group.generatedAmount+=Number(credit.generatedAmount)||0;group.appliedAmount+=Number(credit.appliedAmount)||0;group.availableAmount+=Number(credit.availableAmount)||0;}this.gruposCreditoPorFactura=[...groups.values()];this.resumenCreditosProveedor=this.gruposCreditoPorFactura.reduce((total,group)=>({generatedAmount:total.generatedAmount+group.generatedAmount,appliedAmount:total.appliedAmount+group.appliedAmount,availableAmount:total.availableAmount+group.availableAmount}),{generatedAmount:0,appliedAmount:0,availableAmount:0}); }
+  politicaCredito(credit: SupplierCreditBalance): string { return this.devolucionesProveedor.find(item=>item.id===credit.supplierReturnId)?.creditApplicationPolicy==='DEJAR_DISPONIBLE'?'Dejar disponible':'Aplicar a origen'; }
+  private numeroFacturaCredito(invoiceProviderId:number): string { const factura=this.facturas.find(item=>item.id===invoiceProviderId);if(factura)return factura.idInvoice;const facturasCuenta=Array.isArray(this.cuentaCorriente?.facturas)?this.cuentaCorriente!.facturas:[];return facturasCuenta.find(item=>item.facturaId===invoiceProviderId)?.numeroFactura||`#${invoiceProviderId}`; }
 
 
 
@@ -410,6 +471,8 @@ verPagosFactura(
     this.cargarFacturas();
 
     this.cargarCuentaCorriente();
+    this.cargarCreditosProveedor();
+    this.cargarDevolucionesConfirmadas();
 
     this.cargarCheques();
   }
@@ -438,10 +501,9 @@ verPagosFactura(
           this.facturas = todasLasFacturas.filter((factura) =>
             this.esFacturaContado(factura),
           );
+          this.recalcularGruposCredito();
 
           console.log('Facturas proveedor:', this.facturas);
-
-          this.calcularTotalesFacturas();
 
           this.loadingFacturas = false;
         },
@@ -450,44 +512,13 @@ verPagosFactura(
           console.error('Error cargando facturas:', error);
 
           this.facturas = [];
+          this.recalcularGruposCredito();
 
           this.loadingFacturas = false;
 
           this.errorFacturas = true;
         },
       });
-  }
-
-  // =========================================================
-  // TOTALES FACTURAS
-  // =========================================================
-
-  private calcularTotalesFacturas(): void {
-    this.totalFacturado = this.facturas.reduce(
-      (total: number, factura: FacturasProveedor) =>
-        total + this.obtenerTotalFactura(factura),
-
-      0,
-    );
-
-    this.totalPagado = this.facturas.reduce(
-      (total: number, factura: FacturasProveedor) => {
-        const pagado =
-          this.obtenerTotalFactura(factura) -
-          this.obtenerSaldoFactura(factura);
-
-        return total + Math.max(0, pagado);
-      },
-
-      0,
-    );
-
-    this.totalPendiente = this.facturas.reduce(
-      (total: number, factura: FacturasProveedor) =>
-        total + this.obtenerSaldoFactura(factura),
-
-      0,
-    );
   }
 
   // =========================================================
@@ -521,8 +552,6 @@ verPagosFactura(
 
           this.cuentaCorriente = null;
 
-          this.saldoCuentaCorriente = 0;
-
           this.facturasCuentaCorriente = [];
 
           this.loadingCuenta = false;
@@ -541,23 +570,31 @@ verPagosFactura(
       return;
     }
 
-    this.saldoCuentaCorriente = this.obtenerNumero(
-      this.cuentaCorriente.saldoPendiente,
-    );
-
     this.facturasCuentaCorriente = Array.isArray(this.cuentaCorriente.facturas)
       ? this.cuentaCorriente.facturas
       : [];
+    this.recalcularGruposCredito();
+  }
 
-    this.totalFacturado = this.obtenerNumero(
-      this.cuentaCorriente.totalFacturado,
+  get resumenFinancieroDisponible(): boolean {
+    return !!this.cuentaCorriente && !this.loadingCuenta && !this.errorCuenta;
+  }
+
+  get saldoPendienteProveedorDisponible(): boolean {
+    return this.resumenFinancieroDisponible && !this.loadingFacturas && !this.errorFacturas;
+  }
+
+  get saldoPendienteProveedor(): number {
+    const saldoContado = this.facturas.reduce(
+      (total, factura) => total + Number(factura.deudaNetaPendiente ?? 0),
+      0,
     );
 
-    this.totalPagado = this.obtenerNumero(this.cuentaCorriente.totalPagado);
+    return saldoContado + Number(this.cuentaCorriente?.saldoPendiente ?? 0);
+  }
 
-    this.totalPendiente = this.obtenerNumero(
-      this.cuentaCorriente.saldoPendiente,
-    );
+  get estadoResumenFinanciero(): string {
+    return this.loadingCuenta ? 'Cargando…' : 'No disponible';
   }
 
   // =========================================================
@@ -644,6 +681,7 @@ verPagosFactura(
       maxWidth: '96vw',
       maxHeight: '92vh',
       autoFocus: false,
+      panelClass: 'reporte-cheques-dialog',
       data: {
         proveedorId: this.proveedorId,
         proveedorNombre: this.supplier?.name ?? 'Proveedor',
@@ -681,6 +719,7 @@ verPagosFactura(
         facturaId,
 
         updateSupplier: facturaId,
+        providerId: this.proveedorId,
       },
     });
   }
@@ -698,9 +737,9 @@ verPagosFactura(
       return;
     }
 
-    const saldo = this.obtenerSaldoFactura(factura);
+    const saldo = this.obtenerSaldoFacturaEnCentavos(factura);
 
-    if (saldo <= 0) {
+    if (saldo === null || saldo <= 0n) {
       this.toastr.info('Esta factura ya está pagada.');
 
       return;
@@ -715,12 +754,14 @@ verPagosFactura(
 
       proveedor: this.proveedorId,
 
-      monto: saldo,
+      monto: this.montoParaInput(saldo),
 
       medioPago: 'EFECTIVO',
+      requestId: this.nuevoRequestId(),
     });
 
     this.mostrarDatosCheque = false;
+     this.actualizarChequesTercerosExcedidos();
 
     this.tabSeleccionada = 0;
 
@@ -748,9 +789,9 @@ verPagosFactura(
       return;
     }
 
-    const saldo = this.obtenerSaldoFactura(factura);
+    const saldo = this.obtenerSaldoFacturaEnCentavos(factura);
 
-    if (saldo <= 0) {
+    if (saldo === null || saldo <= 0n) {
       this.toastr.info('Esta factura ya está pagada.');
 
       return;
@@ -767,12 +808,14 @@ verPagosFactura(
 
       proveedor: this.proveedorId,
 
-      monto: saldo,
+      monto: this.montoParaInput(saldo),
 
       medioPago: 'EFECTIVO',
+      requestId: this.nuevoRequestId(),
     });
 
     this.mostrarDatosCheque = false;
+     this.actualizarChequesTercerosExcedidos();
 
     this.tabSeleccionada = 1;
 
@@ -816,15 +859,36 @@ verPagosFactura(
       fechaCobro: [''],
 
       observacionCheque: [''],
-    });
+      origenCheque: ['PROPIO'],
+      cuentaBancariaId: [null],
+      chequeraId: [null],
+       chequeTerceroId: [null],
+       requestId: [''],
+    }, { validators: (grupo) => {
+      const emision = grupo.get('fechaEmision')?.value;
+      const cobro = grupo.get('fechaCobro')?.value;
+      return emision && cobro && emision > cobro ? { fechaChequeInvalida: true } : null;
+    }});
 
     this.formPago.get('medioPago')?.valueChanges.subscribe((medio) => {
       this.mostrarDatosCheque = medio === 'CHEQUE';
-
+       this.actualizarModoChequeTercero();
       this.configurarValidacionesCheque();
     });
+     this.formPago.get('origenCheque')?.valueChanges.subscribe(() => this.actualizarModoChequeTercero());
+     this.formPago.get('chequeTerceroId')?.valueChanges.subscribe(id => this.seleccionarChequeTercero(Number(id)));
+    this.bancoService.cuentas().subscribe({next:x=>this.cuentasCheque=x.filter(c=>c.activo),error:()=>this.toastr.error('No se pudieron cargar las cuentas bancarias.')});
+    this.formPago.get('cuentaBancariaId')?.valueChanges.subscribe(id=>{this.chequerasCheque=[];this.chequeraPago=undefined;this.numerosChequera=[];this.siguienteCheque='';this.formPago.patchValue({chequeraId:null,numeroCheque:''},{emitEvent:false});if(id)this.bancoService.chequeras(+id).subscribe({next:x=>this.chequerasCheque=x.filter(c=>c.activa),error:()=>this.toastr.error('No se pudieron cargar las chequeras.')});this.configurarValidacionesCheque();});
+    this.formPago.get('chequeraId')?.valueChanges.subscribe(id=>{this.chequeraPago=this.chequerasCheque.find(c=>c.id===+id);this.numerosChequera=[];this.siguienteCheque='';this.formPago.patchValue({numeroCheque:''},{emitEvent:false});if(id){this.bancoService.siguienteChequera(+id).subscribe({next:x=>{this.siguienteCheque=x.numero;this.formPago.patchValue({numeroCheque:x.numero});},error:()=>this.toastr.error('No se pudo consultar el próximo número.')});this.bancoService.historialChequera(+id).subscribe({next:x=>this.numerosChequera=x,error:()=>this.toastr.error('No se pudo validar la numeración.')});}this.configurarValidacionesCheque();});
 
     this.configurarValidacionesCheque();
+    this.formPago.get('cuentaBancariaId')?.valueChanges.subscribe(id => {
+      const cuenta = this.cuentasCheque.find(item => item.id === Number(id));
+      this.formPago.patchValue({
+        banco: cuenta?.banco ?? '',
+        titular: cuenta?.titular ?? '',
+      }, { emitEvent: false });
+    });
   }
 
   // =========================================================
@@ -848,7 +912,8 @@ verPagosFactura(
       'fechaCobro',
     ];
 
-    const esCheque = this.formPago?.get('medioPago')?.value === 'CHEQUE';
+     const esCheque = this.formPago?.get('medioPago')?.value === 'CHEQUE';
+     const esTercero = esCheque && this.esChequeTercero;
 
     campos.forEach((campo) => {
       const control = this.formPago.get(campo);
@@ -857,7 +922,7 @@ verPagosFactura(
         return;
       }
 
-      if (esCheque) {
+       if (esCheque && !esTercero) {
         control.setValidators([Validators.required]);
       } else {
         control.clearValidators();
@@ -867,6 +932,53 @@ verPagosFactura(
         emitEvent: false,
       });
     });
+    ['cuentaBancariaId','chequeraId'].forEach(campo=>{const control=this.formPago.get(campo);if(!control)return;if(esCheque&&this.formPago.get('origenCheque')?.value==='PROPIO')control.setValidators([Validators.required]);else control.clearValidators();control.updateValueAndValidity({emitEvent:false});});
+     const tercero=this.formPago.get('chequeTerceroId');
+     if(tercero){if(esTercero)tercero.setValidators([Validators.required]);else tercero.clearValidators();tercero.updateValueAndValidity({emitEvent:false});}
+  }
+
+  private actualizarModoChequeTercero(): void {
+    this.esChequeTercero=this.formPago.get('medioPago')?.value==='CHEQUE'&&this.formPago.get('origenCheque')?.value==='TERCERO';
+    if(this.esChequeTercero){
+      this.cargarChequesTerceros();
+      this.formPago.patchValue({cuentaBancariaId:null,chequeraId:null,numeroCheque:'',banco:'',titular:'',quienEntrego:'',nombreEntrega:'',fechaEmision:'',fechaCobro:'',observacionCheque:''},{emitEvent:false});
+    }else{
+      this.chequeTerceroSeleccionado=undefined;
+      this.advertenciaChequeTercero='';
+      this.formPago.get('monto')?.enable({emitEvent:false});
+      this.formPago.patchValue({chequeTerceroId:null},{emitEvent:false});
+    }
+    this.configurarValidacionesCheque();
+  }
+
+  private cargarChequesTerceros(): void {
+    if(this.cargandoChequesTerceros)return;
+    this.cargandoChequesTerceros=true;
+    this.bancoService.chequesTerceros().subscribe({next:cheques=>{this.chequesTercerosDisponibles=cheques.filter(cheque=>cheque.estado==='DISPONIBLE');this.actualizarChequesTercerosExcedidos();this.cargandoChequesTerceros=false;},error:()=>{this.cargandoChequesTerceros=false;this.toastr.error('No se pudo cargar la cartera de cheques de terceros.');}});
+  }
+
+  private actualizarChequesTercerosExcedidos(): void {
+    this.chequesTercerosExcedidos.clear();
+    const saldo=this.facturaSeleccionada?this.obtenerSaldoFacturaEnCentavos(this.facturaSeleccionada):null;
+    if(saldo===null)return;
+    this.chequesTercerosDisponibles.forEach(cheque=>{const importe=this.aCentavos(cheque.monto);if(importe===null||importe>saldo)this.chequesTercerosExcedidos.add(cheque.id);});
+  }
+
+  private seleccionarChequeTercero(id: number): void {
+    if(!this.esChequeTercero)return;
+    const cheque=this.chequesTercerosDisponibles.find(item=>item.id===id);
+    this.chequeTerceroSeleccionado=cheque;
+    this.advertenciaChequeTercero='';
+    if(!cheque)return;
+    if(this.chequesTercerosExcedidos.has(cheque.id)){this.advertenciaChequeTercero='El importe completo del cheque supera la deuda neta de esta factura.';this.formPago.patchValue({chequeTerceroId:null},{emitEvent:false});this.chequeTerceroSeleccionado=undefined;return;}
+    const importe=this.aCentavos(cheque.monto);
+    if(importe===null){this.advertenciaChequeTercero='El importe del cheque no es valido.';return;}
+    this.formPago.patchValue({monto:this.montoParaInput(importe),requestId:this.nuevoRequestId()},{emitEvent:false});
+    this.formPago.get('monto')?.disable({emitEvent:false});
+  }
+
+  private nuevoRequestId(): string {
+    return typeof crypto!=='undefined'&&typeof crypto.randomUUID==='function'?crypto.randomUUID():`supplier-payment-${Date.now()}-${Math.random().toString(36).slice(2)}`;
   }
 
   // =========================================================
@@ -874,6 +986,15 @@ verPagosFactura(
   // =========================================================
 
   registrarPago(): void {
+    if (this.procesandoPago || this.confirmandoPago) {
+      return;
+    }
+    if(this.formPago.get('medioPago')?.value==='CHEQUE'&&this.formPago.get('origenCheque')?.value==='PROPIO'){
+      const numero=String(this.formPago.get('numeroCheque')?.value||'').trim(),c=this.chequeraPago;
+      if(!c||!/^\d+$/.test(numero)||numero.length!==c.numeroInicial.length||BigInt(numero)<BigInt(c.numeroInicial)||BigInt(numero)>BigInt(c.numeroFinal)||this.numerosChequera.some(n=>n.numero===numero&&!n.liberadoEn)){this.toastr.error('El número de cheque debe estar disponible y dentro del rango de la chequera.');return;}
+      if(!this.emisionChequePropioHabilitada){this.toastr.warning('La emisión de cheques propios permanece protegida hasta completar la validación financiera.');return;}
+    }
+    if(this.esChequeTercero&&!this.chequeTerceroSeleccionado){this.toastr.error('Selecciona un cheque de tercero disponible.');return;}
     if (this.formPago.invalid) {
       this.formPago.markAllAsTouched();
 
@@ -890,37 +1011,153 @@ verPagosFactura(
 
     const request = this.construirRequestPago();
 
-    console.log('========== PAGO PROVEEDOR ==========');
+    if (this.formPago.get('medioPago')?.value === 'CHEQUE' && this.formPago.get('origenCheque')?.value === 'PROPIO') {
+      this.bancoService.siguienteChequera(this.chequeraPago!.id).subscribe({
+        next: ({ numero }) => {
+          this.siguienteCheque = numero;
+          this.abrirConfirmacionPago(request, numero);
+        },
+        error: () => this.toastr.error('No se pudo validar el próximo número de cheque.'),
+      });
+      return;
+    }
 
-    console.log(request);
+    this.abrirConfirmacionPago(request);
+  }
 
+  private abrirConfirmacionPago(request: PagoContadoRequest, numeroChequeEsperado?: string): void {
+    const confirmacion = this.construirConfirmacionPago(numeroChequeEsperado);
+    if (!confirmacion) {
+      return;
+    }
+
+    this.confirmandoPago = true;
+    this.dialog.open(ChequeAccionDialogComponent, {
+      width: '560px',
+      maxWidth: '94vw',
+      autoFocus: false,
+      disableClose: true,
+      data: { pagoProveedor: confirmacion },
+    }).afterClosed().subscribe(confirmado => {
+      this.confirmandoPago = false;
+      if (confirmado !== true || this.procesandoPago) {
+        return;
+      }
+      this.enviarPago(request);
+    });
+  }
+
+  private enviarPago(request: PagoContadoRequest): void {
     this.procesandoPago = true;
-
     this.supplierPaymentService.registrarPagoProveedor(request).subscribe({
       next: () => {
         this.procesandoPago = false;
-
         this.toastr.success('Pago registrado correctamente.');
-
         this.cancelarPago();
-
         this.cargarFacturas();
-
         this.cargarCuentaCorriente();
-
         this.cargarCheques();
+         this.cargarChequesTerceros();
       },
-
       error: (error) => {
         this.procesandoPago = false;
-
         console.error('Error registrando pago:', error);
-
-        this.toastr.error(
-          error?.error?.message ?? 'No fue posible registrar el pago puedes No tener Saldo en Caja.',
-        );
+        this.toastr.error(error?.error?.message ?? 'No fue posible registrar el pago.');
       },
     });
+  }
+
+  private construirConfirmacionPago(numeroChequeEsperado?: string): ConfirmacionPagoProveedor | null {
+    if (!this.facturaSeleccionada) {
+      return null;
+    }
+
+    const totalFactura = this.obtenerTotalFacturaEnCentavos(this.facturaSeleccionada);
+    const saldoAnterior = this.obtenerSaldoFacturaEnCentavos(this.facturaSeleccionada);
+    const importe = this.aCentavos(this.formPago.get('monto')?.value);
+
+    if (totalFactura === null || saldoAnterior === null || importe === null || importe <= 0n) {
+      this.toastr.error('El importe del pago no es válido.');
+      return null;
+    }
+
+    if (importe > saldoAnterior) {
+      this.toastr.error(`El importe supera el saldo pendiente de $ ${this.formatearCentavos(saldoAnterior)}.`);
+      return null;
+    }
+
+    const medioPago = String(this.formPago.get('medioPago')?.value ?? '');
+    const chequePropio = medioPago === 'CHEQUE' && this.formPago.get('origenCheque')?.value === 'PROPIO';
+
+    return {
+      proveedor: this.supplier?.name ?? 'Proveedor',
+      factura: this.obtenerNumeroFactura(this.facturaSeleccionada),
+      medioPago: medioPago.replaceAll('_', ' '),
+      totalFactura: this.formatearCentavos(totalFactura),
+      saldoAnterior: this.formatearCentavos(saldoAnterior),
+      importe: this.formatearCentavos(importe),
+      saldoRestante: this.formatearCentavos(saldoAnterior - importe),
+      esPagoTotal: importe === saldoAnterior,
+      chequePropio,
+      numeroChequeEsperado: chequePropio && numeroChequeEsperado && numeroChequeEsperado !== String(this.formPago.get('numeroCheque')?.value ?? '').trim()
+        ? numeroChequeEsperado
+        : undefined,
+      numeroChequeSeleccionado: chequePropio ? String(this.formPago.get('numeroCheque')?.value ?? '').trim() : undefined,
+    };
+  }
+
+  private obtenerTotalFacturaEnCentavos(factura: FacturasProveedor | FacturaCuentaCorriente): bigint | null {
+    const valor = 'montoTotalDecimal' in factura && factura.montoTotalDecimal != null
+      ? factura.montoTotalDecimal
+      : 'montoTotal' in factura ? factura.montoTotal
+      : 'total' in factura ? factura.total
+      : null;
+    return this.aCentavos(valor);
+  }
+
+  private obtenerSaldoFacturaEnCentavos(factura: FacturasProveedor | FacturaCuentaCorriente): bigint | null {
+    if ('deudaNetaPendiente' in factura && factura.deudaNetaPendiente != null) {
+      return this.aCentavos(factura.deudaNetaPendiente);
+    }
+    if ('saldoPendiente' in factura && factura.saldoPendiente != null) {
+      return this.aCentavos(factura.saldoPendiente);
+    }
+    if ('saldo' in factura && factura.saldo != null) {
+      return this.aCentavos(factura.saldo);
+    }
+    const total = this.obtenerTotalFacturaEnCentavos(factura);
+    const pagado = this.aCentavos('totalPagado' in factura ? factura.totalPagado : 0);
+    return total === null || pagado === null ? null : total - pagado;
+  }
+
+  private aCentavos(valor: unknown): bigint | null {
+    const texto = String(valor ?? '').trim().replace(',', '.');
+    const partes = /^(\d+)(?:\.(\d+))?$/.exec(texto);
+    if (!partes) {
+      return null;
+    }
+    const entero = BigInt(partes[1]);
+    const fraccion = partes[2] ?? '';
+    let centavos = BigInt(fraccion.slice(0, 2).padEnd(2, '0'));
+    if (fraccion.length > 2 && fraccion[2] >= '5') {
+      centavos += 1n;
+    }
+    return entero * 100n + centavos;
+  }
+
+  private montoParaInput(centavos: bigint): string {
+    return `${centavos / 100n}.${(centavos % 100n).toString().padStart(2, '0')}`;
+  }
+
+  private montoParaRequest(valor: unknown): number {
+    const centavos = this.aCentavos(valor);
+    return centavos === null ? Number.NaN : Number(centavos) / 100;
+  }
+
+  private formatearCentavos(centavos: bigint): string {
+    const entero = (centavos / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    const decimales = (centavos % 100n).toString().padStart(2, '0');
+    return `${entero},${decimales}`;
   }
 
   // =========================================================
@@ -935,13 +1172,14 @@ verPagosFactura(
 
       medioPago: value.medioPago,
 
-      monto: Number(value.monto),
+      monto: this.montoParaRequest(value.monto),
 
       proveedor: Number(value.proveedor),
 
       facturaCompra: Number(value.facturaCompra),
 
       descripcion: value.descripcion ?? '',
+      requestId: String(value.requestId ?? ''),
     };
 
     // -------------------------------------------------------
@@ -949,6 +1187,11 @@ verPagosFactura(
     // -------------------------------------------------------
 
     if (value.medioPago === 'CHEQUE') {
+      if(value.origenCheque==='TERCERO'){
+        request.origenCheque='TERCERO';
+        request.chequeTerceroId=Number(value.chequeTerceroId);
+        return request;
+      }
       request.numeroCheque = value.numeroCheque;
 
       request.banco = value.banco;
@@ -964,6 +1207,9 @@ verPagosFactura(
       request.fechaCobro = value.fechaCobro;
 
       request.observacionCheque = value.observacionCheque;
+      request.origenCheque = value.origenCheque;
+      request.cuentaBancariaId = value.cuentaBancariaId == null ? undefined : Number(value.cuentaBancariaId);
+      request.chequeraId = value.chequeraId == null ? undefined : Number(value.chequeraId);
     }
 
     return request;
@@ -1006,6 +1252,14 @@ verPagosFactura(
       fechaCobro: '',
 
       observacionCheque: '',
+
+      origenCheque: 'PROPIO',
+
+      cuentaBancariaId: null,
+
+      chequeraId: null,
+      chequeTerceroId: null,
+      requestId: '',
     });
   }
 
@@ -1029,75 +1283,65 @@ verPagosFactura(
       return;
     }
 
-    if (!confirm('¿Confirmás que querés cobrar este cheque?')) {
+    if (this.chequeTieneCobroFuturo(cheque)) {
+      this.toastr.info(`Este cheque podrá pagarse a partir del ${this.formatearFecha(cheque.fechaCobro)}.`);
       return;
     }
-
-    this.supplierPaymentService.cobrarCheque(facturaId, id).subscribe({
-      next: () => {
-        this.toastr.success('Cheque cobrado correctamente.');
-
-        this.cargarCheques();
-
-        this.cargarCuentaCorriente();
-
-        this.cargarFacturas();
-      },
-
-      error: (error) => {
-        console.error('Error cobrando cheque:', error);
-
-        this.toastr.error(
-          error?.error?.message ?? 'No fue posible cobrar el cheque, puedes No tener Saldo en Caja o Caja cerrada.',
-        );
-      },
-    });
+    this.abrirAccionCheque('PAGAR', cheque, () => this.supplierPaymentService.cobrarCheque(facturaId, id), 'Cheque pagado correctamente.');
   }
-
-  // =========================================================
-  // RECHAZAR CHEQUE
-  // =========================================================
 
   rechazarCheque(cheque: ChequeProveedor): void {
     const id = this.obtenerIdCheque(cheque);
     const facturaId = this.obtenerNumero(cheque?.facturaId);
+    if (!id || !facturaId) { this.toastr.error('El cheque no tiene una factura asociada válida.'); return; }
+    this.abrirAccionCheque('RECHAZAR', cheque, (request) => this.supplierPaymentService.rechazarCheque(facturaId, id, request!), 'Cheque rechazado correctamente.');
+  }
 
-    if (!id) {
-      this.toastr.error('El cheque no tiene un ID válido.');
+  anularCheque(cheque: ChequeProveedor): void {
+    const id = this.obtenerIdCheque(cheque);
+    const facturaId = this.obtenerNumero(cheque?.facturaId);
+    if (!id || !facturaId) { this.toastr.error('El cheque no tiene una factura asociada válida.'); return; }
+    this.abrirAccionCheque('ANULAR', cheque, (request) => this.supplierPaymentService.anularCheque(facturaId, id, request!), 'Cheque anulado correctamente.');
+  }
 
-      return;
-    }
+  procesandoCheque(cheque: ChequeProveedor): boolean { return this.chequesEnProceso.has(this.obtenerIdCheque(cheque)); }
+  chequeTieneCobroFuturo(cheque: ChequeProveedor): boolean { return !!cheque.fechaCobro && cheque.fechaCobro > this.fechaActual(); }
+  formatearFecha(fecha: string): string { return fecha ? new Date(`${fecha}T12:00:00`).toLocaleDateString('es-AR') : '-'; }
 
-    if (!facturaId) {
-      this.toastr.error('El cheque no tiene una factura asociada válida.');
-
-      return;
-    }
-
-    if (!confirm('¿Confirmás que querés rechazar este cheque?')) {
-      return;
-    }
-
-    this.supplierPaymentService.rechazarCheque(facturaId, id).subscribe({
+  private abrirAccionCheque(
+    accion: AccionCheque,
+    cheque: ChequeProveedor,
+    ejecutar: (request?: ChequeProveedorEstadoRequest) => Observable<unknown>,
+    exito: string,
+  ): void {
+    const id = this.obtenerIdCheque(cheque);
+    if (!id || this.chequesEnProceso.has(id)) return;
+    this.dialog.open(ChequeAccionDialogComponent, { width: '560px', maxWidth: '94vw', disableClose: true, autoFocus: false, data: { accion, cheque } })
+      .afterClosed().subscribe((request?: ChequeProveedorEstadoRequest | false | '') => {
+        if (!request || typeof request !== 'object') return;
+        this.chequesEnProceso.add(id);
+        ejecutar(request).pipe(finalize(() => this.chequesEnProceso.delete(id))).subscribe({
       next: () => {
-        this.toastr.success('Cheque rechazado correctamente.');
-
+        this.toastr.success(exito);
         this.cargarCheques();
-
         this.cargarCuentaCorriente();
-
         this.cargarFacturas();
       },
-
-      error: (error) => {
-        console.error('Error rechazando cheque:', error);
-
-        this.toastr.error(
-          error?.error?.message ?? 'No fue posible rechazar el cheque.',
-        );
+      error: (error: any) => {
+        console.error(`Error al ${accion.toLowerCase()} cheque:`, error);
+        this.toastr.error(error?.error?.message ?? this.mensajeErrorAccion(accion));
       },
-    });
+        });
+      });
   }
+
+  private mensajeErrorAccion(accion: AccionCheque): string {
+    if (accion === 'RECHAZAR') return 'No fue posible rechazar el cheque.';
+    if (accion === 'ANULAR') return 'No fue posible anular el cheque.';
+    return 'No fue posible pagar el cheque.';
+  }
+
+  private fechaActual(): string { return new Date().toISOString().slice(0, 10); }
 
 
 
@@ -1276,40 +1520,8 @@ obtenerNumeroFactura(
     // FacturasProveedor
     // -------------------------------------------------------
 
-    if (
-      factura.saldoPendiente !== undefined &&
-      factura.saldoPendiente !== null
-    ) {
-      return Math.max(
-        0,
-
-        this.obtenerNumero(factura.saldoPendiente),
-      );
-    }
-
-    // -------------------------------------------------------
-    // FacturaCuentaCorriente
-    // -------------------------------------------------------
-
-    if (factura.saldo !== undefined && factura.saldo !== null) {
-      return Math.max(
-        0,
-
-        this.obtenerNumero(factura.saldo),
-      );
-    }
-
-    const total = this.obtenerNumero(
-      factura.montoTotalDecimal ?? factura.montoTotal ?? factura.total ?? factura.amount,
-    );
-
-    const pagado = this.obtenerNumero(factura.totalPagado);
-
-    return Math.max(
-      0,
-
-      total - pagado,
-    );
+    const saldo = this.obtenerSaldoFacturaEnCentavos(factura);
+    return saldo === null || saldo <= 0n ? 0 : Number(saldo) / 100;
   }
 
   // =========================================================
@@ -1319,6 +1531,10 @@ obtenerNumeroFactura(
   obtenerEstadoFactura(
     factura: FacturasProveedor | FacturaCuentaCorriente | any,
   ): string {
+    if (factura?.estadoCancelacion) {
+      return factura.estadoCancelacion;
+    }
+
     if (factura?.estado) {
       return factura.estado;
     }

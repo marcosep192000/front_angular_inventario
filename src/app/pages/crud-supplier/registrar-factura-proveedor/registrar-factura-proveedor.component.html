@@ -19,12 +19,14 @@
 
   <app-form-factura-datos-proveedor
     #childRef
+    [mostrarMotivo]="requiereMotivo"
     (datosEmitidos)="datosHijo1Change($event)">
   </app-form-factura-datos-proveedor>
 
 
   <app-registrar-detalle-factura-proveedor
     #childRefDetalle
+    [guardando]="guardando"
     [providerId]="datosProveedor?.provider || null"
     [providerName]="datosProveedor?.providerName || ''"
     (productosEmitidos)="datosHijo2Change($event)"
@@ -51,38 +53,36 @@
 </div>
 
 
-@if (showFormSubtotal) {
+@if (!mostrarBorradorProveedor) {
+  <div class="avisos" *ngIf="requiereMotivo">
+    <section class="ajuste-manual-card" *ngIf="ajusteManualActivo && requiereMotivo">
+        <div class="ajuste-manual-card__state" [class.is-confirmed]="ajusteManualConfirmado">
+          {{ ajusteManualConfirmado ? 'Ajuste manual confirmado' : 'Ajuste manual pendiente de confirmar' }}
+        </div>
 
-  <div class="parent-container">
+        <div class="ajuste-manual-card__classification" [class.is-important]="clasificacionAjusteManual === 'IMPORTANTE'">
+          {{ etiquetaClasificacionAjusteManual }}
+          <span *ngIf="clasificacionAjusteManual === 'IMPORTANTE'"> · requiere autorización ADMIN</span>
+        </div>
 
-    <div class="container__totalSale">
+        <div class="ajuste-manual-card__amounts">
+          <div><span>Total calculado</span><strong>{{ totalCalculado | currency:'ARS' }}</strong></div>
+          <div><span>Total ingresado</span><strong>{{ totalFacturaFisica | currency:'ARS' }}</strong></div>
+          <div class="ajuste-manual-card__difference"><span>Diferencia</span><strong class="text-danger">{{ ajusteRedondeo > 0 ? '+' : '' }}{{ ajusteRedondeo | currency:'ARS' }}</strong></div>
+        </div>
 
-      <div class="total-line">
-        <span>Subtotal neto:</span>
-        <strong>{{ subtotalFactura | currency:'ARS' }}</strong>
-      </div>
+        <div class="ajuste-manual-card__reason">
+          <span>Motivo obligatorio</span>
+          <strong>{{ datosProveedor?.observacionRedondeo?.trim() || 'Pendiente de completar' }}</strong>
+        </div>
 
-      <div class="total-line">
-        <span>IVA:</span>
-        <strong>{{ totalIva | currency:'ARS' }}</strong>
-      </div>
+        <label class="ajuste-manual-card__confirm">
+          <input type="checkbox" [checked]="ajusteManualConfirmado" (change)="confirmarAjusteManual($any($event.target).checked)">
+          Confirmo aplicar esta diferencia y registré el motivo.
+        </label>
 
-      <div class="total-line">
-        <span>Impuestos adicionales:</span>
-        <strong>{{ impuestosTotal | currency:'ARS' }}</strong>
-      </div>
-
-      <div class="total-line total-calculado">
-        <span>Total calculado:</span>
-        <strong>{{ totalCalculado | currency:'ARS' }}</strong>
-      </div>
-
-      <div class="total-line ajuste-linea" *ngIf="diferenciaEsRedondeo">
-        <span>Diferencia:</span>
-        <strong [class.text-danger]="ajusteRedondeo < 0" [class.text-success]="ajusteRedondeo > 0">
-          {{ ajusteRedondeo | currency:'ARS' }}
-        </strong>
-      </div>
+        <small class="ajuste-manual-card__hint">Si la diferencia corresponde a flete, impuestos o descuentos, cargá el concepto correcto antes de confirmar.</small>
+      </section>
 
       <div class="alerta-diferencia descuento" *ngIf="descuentoFacturaDetectado > 0">
         <strong>Posible descuento no informado: {{ descuentoFacturaDetectado | currency:'ARS' }}</strong>
@@ -93,38 +93,20 @@
         <strong>Falta distribuir: {{ diferenciaFacturaPositiva | currency:'ARS' }}</strong>
         <span>Revisá percepciones, impuestos, gastos o redondeos de la factura.</span>
       </div>
-
-      <div class="total-line total-final">
-        <span>TOTAL FACTURA:</span>
-        <strong>{{ (totalFacturaFisica ?? 0) | currency:'ARS' }}</strong>
-      </div>
-
-
-      <button
-        type="button"
-        class="btn-crear-factura"
-        (click)="crearFacturaDialog()"
-        [disabled]="guardando">
-
-        {{ guardando
-          ? 'Guardando...'
-          : 'Registrar Factura' }}
-
-      </button>
-
+  </div>
+  <footer class="totales" [class.en-flujo]="impuestosComponent?.expandido || requiereMotivo" aria-label="Totales de la factura">
+    <div><span>Subtotal neto</span><strong>{{ subtotalFactura | currency:'ARS' }}</strong></div>
+    <div><span>IVA</span><strong>{{ totalIva | currency:'ARS' }}</strong></div>
+    <div><span>Impuestos</span><strong>{{ impuestosTotal | currency:'ARS' }}</strong></div>
+    <div class="total-final"><span>Total informado</span><strong>{{ totalFacturaFisica == null ? '—' : (totalFacturaFisica | currency:'ARS') }}</strong></div>
+    <div><span>Total calculado</span><strong>{{ totalCalculado | currency:'ARS' }}</strong></div>
+    <div aria-live="polite" class="diferencia" [class.discrepancia]="ajusteRedondeo !== 0"
+      [class.coincide]="totalFacturaFisica != null && ajusteRedondeo === 0">
+      <span>Diferencia</span>
+      <strong>{{ totalFacturaFisica == null ? '—' : (ajusteRedondeo | currency:'ARS') }}</strong>
+      <small *ngIf="showFormSubtotal && totalFacturaFisica != null && ajusteRedondeo === 0">La factura coincide</small>
     </div>
-
-  </div>
-
-}
-@else {
-
-  <div class="sin-productos">
-
-    <h3>
-      Agrega productos para registrar la factura.
-    </h3>
-
-  </div>
-
+    <button type="button" mat-raised-button color="primary" (keydown.enter)="$event.preventDefault()" (click)="crearFacturaDialog()"
+      [disabled]="!showFormSubtotal || guardando">{{ guardando ? 'Guardando…' : 'Registrar factura' }}</button>
+  </footer>
 }

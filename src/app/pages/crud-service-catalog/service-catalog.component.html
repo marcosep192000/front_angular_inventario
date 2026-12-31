@@ -1,0 +1,121 @@
+<section class="productos-page">
+  <header class="productos-header">
+    <div class="titulo-seccion">
+      <div class="titulo-icono"><mat-icon>inventory_2</mat-icon></div>
+      <div>
+        <p class="eyebrow">CONFIGURACIÓN DE INVENTARIO</p>
+        <h1>Servicios</h1>
+        <span>Servicios reutilizables para futuras ventas, sin stock.</span>
+      </div>
+    </div>
+    <button mat-raised-button color="primary" type="button" class="btn-nuevo" (click)="open()">
+      <mat-icon>add</mat-icon>
+      Nuevo servicio
+    </button>
+  </header>
+
+  <section class="panel-productos" *ngIf="visible as rows">
+    <div class="barra-herramientas">
+      <mat-form-field appearance="outline" class="buscador">
+        <mat-icon matPrefix>search</mat-icon>
+        <mat-label>Buscar servicio</mat-label>
+        <input matInput type="search" placeholder="Nombre o descripción"
+          [value]="query" (input)="query = $any($event.target).value; pageIndex = 0" />
+      </mat-form-field>
+    </div>
+
+    <div class="resumen-lista">
+      <span class="contador-productos">
+        <mat-icon>inventory</mat-icon>
+        {{ rows.length }} servicio(s) registrados
+      </span>
+      <span>Mostrando página {{ currentPage(rows.length) + 1 }}</span>
+    </div>
+
+    <div class="tabla-contenedor">
+      <table mat-table class="tabla-productos ip-table" aria-label="Servicios"
+        [dataSource]="rows | slice: currentPage(rows.length) * pageSize : (currentPage(rows.length) + 1) * pageSize">
+        <ng-container matColumnDef="name">
+          <th mat-header-cell *matHeaderCellDef>Servicio</th>
+          <td mat-cell *matCellDef="let s">
+            <div class="producto-nombre">
+              <span class="producto-avatar">{{ s.name?.charAt(0) || "?" }}</span>
+              <div class="producto-copy">
+                <strong>{{ s.name }}</strong>
+                <small *ngIf="s.description">{{ s.description }}</small>
+              </div>
+            </div>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="salePrice">
+          <th mat-header-cell *matHeaderCellDef>Precio habitual</th>
+          <td mat-cell *matCellDef="let s">
+            <div class="precio-promocion">
+              <strong class="precio">{{ s.habitualPrice | currency: "ARS" : "symbol" : "1.2-2" }}</strong>
+            </div>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="iva">
+          <th mat-header-cell *matHeaderCellDef>IVA</th>
+          <td mat-cell *matCellDef="let s">{{ s.tipoIva.replace('_',' ').replace('_',' ') }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="estado">
+          <th mat-header-cell *matHeaderCellDef>Estado</th>
+          <td mat-cell *matCellDef="let s">
+            <span class="stock-badge" [ngClass]="s.active ? 'stock-ok' : 'sin-stock'">
+              <mat-icon>{{ s.active ? 'check_circle' : 'cancel' }}</mat-icon>
+              {{ s.active ? 'Activo' : 'Inactivo' }}
+            </span>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="Opciones">
+          <th mat-header-cell *matHeaderCellDef class="acciones-header">Acciones</th>
+          <td mat-cell *matCellDef="let s">
+            <div class="acciones-fila">
+              <button mat-icon-button type="button" class="accion-configurar" *ngIf="s.active"
+                [attr.aria-label]="'Desactivar ' + s.name" matTooltip="Desactivar servicio" (click)="deactivate(s)">
+                <mat-icon>toggle_on</mat-icon>
+              </button>
+              <button mat-icon-button type="button" class="accion-configurar" *ngIf="!s.active"
+                [attr.aria-label]="'Reactivar ' + s.name" matTooltip="Reactivar servicio" (click)="reactivate(s)">
+                <mat-icon>toggle_off</mat-icon>
+              </button>
+              <button mat-icon-button type="button" class="accion-editar"
+                [attr.aria-label]="'Editar ' + s.name" matTooltip="Editar servicio" (click)="open(s)">
+                <mat-icon>edit</mat-icon>
+              </button>
+              <button mat-icon-button type="button" class="accion-eliminar"
+                [attr.aria-label]="'Eliminar ' + s.name" matTooltip="Eliminar servicio" (click)="remove(s)">
+                <mat-icon>delete_outline</mat-icon>
+              </button>
+            </div>
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+        <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
+        <tr class="mat-row sin-resultados" *matNoDataRow>
+          <td class="mat-cell" [attr.colspan]="displayedColumns.length">
+            <mat-icon>search_off</mat-icon>
+            No se encontraron servicios.
+          </td>
+        </tr>
+      </table>
+    </div>
+
+    <mat-paginator
+      [length]="rows.length"
+      [pageIndex]="currentPage(rows.length)"
+      [pageSize]="pageSize"
+      [pageSizeOptions]="[5, 8, 10, 25]"
+      showFirstLastButtons
+      aria-label="Paginación de servicios"
+      (page)="pageIndex = $event.pageIndex; pageSize = $event.pageSize"
+    >
+    </mat-paginator>
+  </section>
+</section>

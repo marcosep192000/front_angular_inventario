@@ -33,4 +33,5 @@ export class ReportesService {
   getResumenCaja(f: FiltrosReporte) { return this.consultar('caja/resumen', f); }
   getArqueosCaja(f: FiltrosReporte = {}) { return this.consultar('caja/arqueos', f); }
   getMediosPago(f: FiltrosReporte) { return this.consultar('caja/medios-pago', f); }
+  getBalanceFinanciero(f: FiltrosReporte) { return this.consultar('caja/balance-financiero', f); }
 }

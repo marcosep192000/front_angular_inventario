@@ -7,6 +7,7 @@ export interface Marca {
 
 export interface ProductItemBuy {
   id: number;
+  tipoLinea?: 'PRODUCTO' | 'GASTO_SERVICIO';
   productId?: number;
   productSupplierId?: number | null;
   supplierProductCode?: string | null;

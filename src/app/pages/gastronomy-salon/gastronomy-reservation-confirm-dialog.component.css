@@ -1,4 +1,4 @@
-.reservation-confirm { min-width: min(390px, 84vw); padding: 24px; text-align: center; }
+.reservation-confirm { min-width: min(390px, 84vw); padding: 24px; text-align: center; }.reservation-confirm__header { display:flex; align-items:flex-start; justify-content:space-between; margin:-24px -24px 16px; padding:18px 22px; color:#fff; background:linear-gradient(135deg, #39216d, #7955bb); }.reservation-confirm__header h2 { margin:0; padding:0; color:#fff; font-size:21px; text-align:left; }.reservation-confirm__header button { color:#fff; }
 .reservation-confirm__icon { display: grid; width: 52px; height: 52px; margin: 0 auto 11px; place-items: center; border-radius: 15px; color: #fff; background: linear-gradient(135deg, #68419d, #926bc8); }
 .reservation-confirm__icon mat-icon { width: 28px; height: 28px; font-size: 28px; }
 .reservation-confirm h2 { margin: 0; padding: 0; color: #392452; font-size: 21px; }

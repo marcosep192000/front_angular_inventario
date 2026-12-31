@@ -1,3 +1,4 @@
+import { EnvasesService } from '../envases/envases.service';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
 import {
@@ -20,10 +21,15 @@ import { RolUsuario, UsuarioEmpresa } from '../../interfaces/administracion';
 import { TokenService } from '../../services/token.service';
 import { UiRefreshService } from '../../services/ui-refresh.service';
 import { LicenseService } from '../../services/license.service';
+import { CajaService } from '../../services/caja.service';
+import { TelegramNotificationService } from '../../services/telegram-notification.service';
+import { TelegramNotificationConfigurationRequest } from '../../interfaces/telegram-notifications';
+import { PuntoCaja } from '../../interfaces/punto-caja';
 import { HttpErrorResponse } from '@angular/common/http';
 import { applyDuplicateResourceError } from '../../shared/forms/duplicate-resource-error';
 import { finalize } from 'rxjs';
 import { Router } from '@angular/router';
+import { BackupAdminService, BackupFile } from '../../services/backup-admin.service';
 import {
   CondicionIvaEmpresa,
   BusinessSegment,
@@ -111,11 +117,38 @@ export class AdministracionComponent implements OnInit {
   puedeConfigurarArca = false;
   cargandoEmpresa = true;
   guardandoEmpresa = false;
+  guardandoEnvases = false;
+  cambiarEnvases(value = !this.envases.activo()): void {
+    if (!this.esAdmin || this.guardandoEnvases || this.empresaForm.controls.businessType.value !== 'RETAIL') return;
+    this.guardandoEnvases = true;
+    this.envases.configurar(value).pipe(finalize(() => this.guardandoEnvases=false)).subscribe({
+      next: () => this.toastr.success('Configuración de envases actualizada.'),
+      error: err => this.toastr.error(err.status===409
+        ? 'Hay préstamos pendientes. Registrá las devoluciones antes de desactivar el control de envases.'
+        : 'No se pudo cambiar la configuración de envases.')
+    });
+  }
   empresaExiste = false;
   usuarios: UsuarioEmpresa[] = [];
   editandoUsuario: UsuarioEmpresa | null = null;
   logoSrc: string | null = null;
   fotosUsuarios: Record<number, string> = {};
+  puntosCaja: PuntoCaja[] = [];
+  puntoCajaSeleccionado: number | null = null;
+  configuracionTurnos = { modalidad: 'INDIVIDUAL' as 'INDIVIDUAL'|'COMPARTIDA', turnosHabilitados: false };
+  cajaAbiertaEnPunto = false;
+  guardandoTurnos = false;
+  cargandoTelegram = false;
+  guardandoTelegram = false;
+  probandoTelegram = false;
+  tokenTelegramConfigurado = false;
+  pruebaTelegram: 'ok' | 'error' | null = null;
+  backups: BackupFile[] = []; cargandoBackups = false; creandoBackup = false;
+  telegramForm = this.fb.group({
+    habilitado: [false], token: ['', Validators.maxLength(4096)], chatId: ['', Validators.maxLength(100)],
+    enviarCierreCaja: [false], enviarCierreTurno: [false], enviarBajoStock: [false],
+    frecuenciaBajoStockMinutos: [60, [Validators.required, Validators.min(5), Validators.max(10080)]],
+  });
   empresaForm = this.fb.group({
     name: ['', [Validators.required, Validators.maxLength(120)]],
     nombreFantasia: ['', Validators.maxLength(80)],
@@ -153,6 +186,7 @@ export class AdministracionComponent implements OnInit {
     enabled: [true],
   });
   constructor(
+    readonly envases: EnvasesService,
     private readonly fb: FormBuilder,
     private readonly api: AdministracionService,
     private readonly token: TokenService,
@@ -160,6 +194,9 @@ export class AdministracionComponent implements OnInit {
     private readonly uiRefresh: UiRefreshService,
     public readonly license: LicenseService,
     private readonly router: Router,
+    private readonly cajas: CajaService,
+    private readonly telegram: TelegramNotificationService,
+    private readonly backupApi: BackupAdminService,
   ) {}
   get segmentosDisponibles(): { value: BusinessSegment; label: string }[] {
     return this.businessSegments[this.empresaForm.controls.businessType.value || 'RETAIL'];
@@ -170,9 +207,20 @@ export class AdministracionComponent implements OnInit {
       .some((rol: string) => rol === 'ADMIN' || rol === 'ROLE_ADMIN');
     this.puedeConfigurarArca = this.token.hasPermission('ARCA_CONFIGURAR');
     this.cargarEmpresa();
-    this.cargarLogo();
     if (this.esAdmin) this.cargarUsuarios();
+    if (this.esAdmin) this.cargarPuntosCaja();
+    if (this.esAdmin) this.cargarTelegram();
+    if (this.esAdmin) this.cargarBackups();
   }
+  cargarBackups(): void { this.cargandoBackups=true;this.backupApi.list().pipe(finalize(()=>this.cargandoBackups=false)).subscribe({next:b=>this.backups=b,error:()=>this.toastr.error('No se pudieron cargar los respaldos.')}); }
+  crearBackup(): void { if(this.creandoBackup||!confirm('¿Crear un respaldo de la base de datos ahora?'))return;this.creandoBackup=true;this.backupApi.create().pipe(finalize(()=>this.creandoBackup=false)).subscribe({next:()=>{this.toastr.success('Respaldo creado y validado.');this.cargarBackups();},error:e=>this.toastr.error(e?.error?.message||'No se pudo crear el respaldo.')}); }
+  descargarBackup(backup: BackupFile): void { this.backupApi.download(backup.name).subscribe({next:file=>{const url=URL.createObjectURL(file),link=document.createElement('a');link.href=url;link.download=backup.name;link.click();URL.revokeObjectURL(url);},error:()=>this.toastr.error('No se pudo descargar el respaldo.')}); }
+  cargarTelegram(): void { this.cargandoTelegram=true;this.telegram.configuration().pipe(finalize(()=>this.cargandoTelegram=false)).subscribe({next:c=>{this.tokenTelegramConfigurado=c.tokenConfigurado;this.pruebaTelegram=null;this.telegramForm.reset({...c,token:'',chatId:c.chatId||'',frecuenciaBajoStockMinutos:c.frecuenciaBajoStockMinutos||60},{emitEvent:false});},error:()=>this.toastr.error('No se pudo cargar la configuración de Telegram.')}); }
+  guardarTelegram(): void { if(!this.esAdmin||this.guardandoTelegram||this.telegramForm.invalid){this.telegramForm.markAllAsTouched();return;}const v=this.telegramForm.getRawValue();const request:TelegramNotificationConfigurationRequest={habilitado:!!v.habilitado,chatId:(v.chatId||'').trim()||null,enviarCierreCaja:!!v.enviarCierreCaja,enviarCierreTurno:!!v.enviarCierreTurno,enviarBajoStock:!!v.enviarBajoStock,frecuenciaBajoStockMinutos:Number(v.frecuenciaBajoStockMinutos)};if((v.token||'').trim())request.token=(v.token||'').trim();this.guardandoTelegram=true;this.telegram.save(request).pipe(finalize(()=>this.guardandoTelegram=false)).subscribe({next:c=>{this.tokenTelegramConfigurado=c.tokenConfigurado;this.pruebaTelegram=null;this.telegramForm.patchValue({...c,token:'',chatId:c.chatId||''},{emitEvent:false});this.toastr.success('Configuración de Telegram guardada.');},error:e=>this.toastr.error(e?.error?.message||e?.error?.error||'No se pudo guardar la configuración de Telegram.')}); }
+  probarTelegram(): void { if(!this.esAdmin||this.probandoTelegram)return;this.probandoTelegram=true;this.pruebaTelegram=null;this.telegram.test().pipe(finalize(()=>this.probandoTelegram=false)).subscribe({next:()=>{this.pruebaTelegram='ok';this.toastr.success('Conexión con Telegram verificada.');},error:e=>{this.pruebaTelegram='error';this.toastr.error(e?.error?.message||e?.error?.error||'No se pudo verificar la conexión con Telegram.');}}); }
+  cargarPuntosCaja(): void { this.cajas.getPuntosCaja().subscribe({next:puntos=>{this.puntosCaja=puntos;this.puntoCajaSeleccionado=puntos[0]?.id??null;this.cargarConfiguracionTurnos();},error:()=>this.toastr.error('No se pudieron cargar los Puntos de Caja.')}); }
+  cargarConfiguracionTurnos(): void { if(!this.puntoCajaSeleccionado)return; this.cajas.getConfiguracionPuntoCaja(this.puntoCajaSeleccionado).subscribe({next:config=>{this.configuracionTurnos={modalidad:config.modalidad,turnosHabilitados:config.turnosHabilitados};this.cajas.getCajas(this.puntoCajaSeleccionado).subscribe({next:()=>this.cajaAbiertaEnPunto=true,error:()=>this.cajaAbiertaEnPunto=false});},error:()=>this.toastr.error('No se pudo cargar la configuración de turnos.')}); }
+  guardarConfiguracionTurnos(): void { if(!this.puntoCajaSeleccionado||this.cajaAbiertaEnPunto||this.guardandoTurnos)return;this.guardandoTurnos=true;this.cajas.actualizarConfiguracionPuntoCaja(this.puntoCajaSeleccionado,this.configuracionTurnos).pipe(finalize(()=>this.guardandoTurnos=false)).subscribe({next:config=>{this.configuracionTurnos={modalidad:config.modalidad,turnosHabilitados:config.turnosHabilitados};const punto=this.puntosCaja.find(p=>p.id===this.puntoCajaSeleccionado);if(punto){punto.modalidad=config.modalidad;punto.turnosHabilitados=config.turnosHabilitados;}this.toastr.success('Configuración de turnos actualizada.');},error:error=>{this.toastr.error(error?.error?.message||error?.error?.error||'No se pudo actualizar la configuración.');this.cargarConfiguracionTurnos();}}); }
   cargarEmpresa(): void {
     this.cargandoEmpresa = true;
     this.api
@@ -181,12 +229,15 @@ export class AdministracionComponent implements OnInit {
       .subscribe({
         next: (empresa) => {
           this.empresaExiste = true;
+          this.envases.consultar(empresa.businessType === 'RETAIL').subscribe();
           this.empresaForm.patchValue({
             ...empresa,
             businessType: empresa.businessType || 'RETAIL',
             businessSegment: empresa.businessSegment || 'GENERAL',
           }, { emitEvent: false });
           this.normalizarSegmento();
+          if (empresa.logoUrl) this.cargarLogo();
+          else this.logoSrc = null;
         },
         error: (error) => {
           this.empresaExiste = false;
@@ -199,7 +250,7 @@ export class AdministracionComponent implements OnInit {
     this.api.listarUsuarios().subscribe({
       next: (usuarios) => {
         this.usuarios = usuarios;
-        usuarios.forEach((usuario) => this.cargarFoto(usuario.id));
+        usuarios.filter((usuario) => !!usuario.fotoUrl).forEach((usuario) => this.cargarFoto(usuario.id));
       },
       error: () => this.toastr.error('No se pudieron cargar los usuarios.'),
     });
@@ -213,7 +264,15 @@ export class AdministracionComponent implements OnInit {
   cargarFoto(id: number): void {
     this.api.obtenerFotoUsuario(id).subscribe({
       next: (blob) => (this.fotosUsuarios[id] = URL.createObjectURL(blob)),
+      error: () => undefined,
     });
+  }
+  inicialUsuario(usuario: Pick<UsuarioEmpresa, 'nombre' | 'apellido' | 'email'>): string {
+    for (const value of [usuario.nombre, usuario.apellido, usuario.email]) {
+      const text = String(value ?? '').trim();
+      if (text) return text.charAt(0).toLocaleUpperCase('es-AR');
+    }
+    return 'U';
   }
   validarArchivo(file: File): boolean {
     const permitido = ['image/jpeg', 'image/png', 'image/webp'].includes(
@@ -306,6 +365,7 @@ export class AdministracionComponent implements OnInit {
       .subscribe({
         next: (empresa) => {
           this.empresaExiste = true;
+          this.envases.consultar(empresa.businessType === 'RETAIL').subscribe();
           this.empresaForm.patchValue(empresa);
           this.toastr.success('Empresa actualizada correctamente.');
         },
@@ -411,6 +471,9 @@ export class AdministracionComponent implements OnInit {
     this.api
       .actualizarUsuario(usuario.id, {
         ...usuario,
+        nombre: (usuario.nombre ?? '').trim(),
+        apellido: (usuario.apellido ?? '').trim(),
+        email: (usuario.email ?? '').trim(),
         password: null,
         enabled: !usuario.enabled,
       })

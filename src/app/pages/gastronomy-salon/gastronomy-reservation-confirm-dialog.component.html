@@ -1,6 +1,6 @@
 <section class="reservation-confirm" [class]="'reservation-confirm--' + data.tone">
+  <header class="reservation-confirm__header"><h2 mat-dialog-title>{{ data.title }}</h2><button mat-icon-button type="button" aria-label="Cerrar" (click)="close()" [disabled]="confirming"><mat-icon>close</mat-icon></button></header>
   <div class="reservation-confirm__icon"><mat-icon>{{ data.icon }}</mat-icon></div>
-  <h2 mat-dialog-title>{{ data.title }}</h2>
   <mat-dialog-content>
     <p>{{ data.message }}</p>
     @if (data.detail) { <small>{{ data.detail }}</small> }

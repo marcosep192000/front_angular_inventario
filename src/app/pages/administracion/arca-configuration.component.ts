@@ -12,6 +12,7 @@ import {
   ArcaConfigurationRequest,
   ArcaEnvironment,
   ArcaStatusResponse,
+  TipoIva,
   WsfeStatusResponse,
 } from '../../interfaces/arca';
 import { ArcaService } from '../../services/arca.service';
@@ -61,6 +62,7 @@ export class ArcaConfigurationComponent implements OnInit {
       [Validators.required, Validators.min(1), Validators.max(600)],
     ],
     active: [true],
+    shippingTipoIva: this.fb.control<TipoIva | null>(null),
   });
   constructor(
     private fb: FormBuilder,
@@ -142,6 +144,7 @@ export class ArcaConfigurationComponent implements OnInit {
       connectionTimeout: Number(v.connectionTimeout),
       readTimeout: Number(v.readTimeout),
       active: !!v.active,
+      shippingTipoIva: v.shippingTipoIva,
     };
     const op = this.exists
       ? this.api.updateConfiguration(body)

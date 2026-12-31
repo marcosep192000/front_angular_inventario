@@ -12,7 +12,7 @@ export class ReportesComponent {
     { titulo: 'Clientes', icono: 'groups', color: 'clientes', items: [{ nombre: 'Cuentas corrientes', ruta: 'clientes/cuenta-corriente' }, { nombre: 'Antigüedad de deuda', ruta: 'clientes/antiguedad-deuda' }] },
     { titulo: 'Inventario', icono: 'inventory_2', color: 'inventario', items: [{ nombre: 'Stock valorizado', ruta: 'inventario/stock-valorizado' }, { nombre: 'Bajo stock', ruta: 'inventario/bajo-stock' }, { nombre: 'Productos sin stock', ruta: 'inventario/sin-stock' }, { nombre: 'Inventario inmovilizado', ruta: 'inventario/inmovilizado' }] },
     { titulo: 'Proveedores', icono: 'local_shipping', color: 'proveedores', items: [{ nombre: 'Comparador y gestión de costos', ruta: 'proveedores' }, { nombre: 'Compras a proveedores', ruta: 'proveedores/compras' }, { nombre: 'Deuda con proveedores', ruta: 'proveedores/deuda' }, { nombre: 'Evolución de costos', ruta: 'proveedores/evolucion-costos' }] },
-    { titulo: 'Caja', icono: 'account_balance_wallet', color: 'caja', items: [{ nombre: 'Resumen de caja', ruta: 'caja/resumen' }, { nombre: 'Historial de arqueos', ruta: 'caja/arqueos' }, { nombre: 'Medios de pago', ruta: 'caja/medios-pago' }] },
+    { titulo: 'Caja', icono: 'account_balance_wallet', color: 'caja', items: [{ nombre: 'Balance financiero', ruta: 'caja/balance-financiero' }, { nombre: 'Resumen de caja', ruta: 'caja/resumen' }, { nombre: 'Historial de arqueos', ruta: 'caja/arqueos' }, { nombre: 'Medios de pago', ruta: 'caja/medios-pago' }] },
     { titulo: 'Fiscal', icono: 'receipt_long', color: 'fiscal', items: [{ nombre: 'Integración fiscal pendiente', disponible: false }] }
   ];
 }

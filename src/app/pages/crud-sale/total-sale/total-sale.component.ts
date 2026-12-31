@@ -14,8 +14,12 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ToastrService } from 'ngx-toastr';
+import { Client } from '../../../interfaces/Client';
+import { ClientService } from '../../../services/client.service';
+import { FormClientComponent } from '../../crud-client/form-client/form-client.component';
 
 import { MedioPago, PagoTicketRequest } from '../../../interfaces/pago-ticket';
+import { compareMoneyCents, moneyCentsToApi, subtractMoneyCents, sumMoneyCents, toMoneyCents } from '../../../shared/utils/money';
 import { SaldoInsuficienteDialogComponent } from './saldo-insuficiente-dialog.component';
 
 interface TotalSaleData {
@@ -56,52 +60,70 @@ export class TotalSaleComponent implements OnInit {
   ];
 
   pagos: PagoTicketRequest[] = [];
+  private pagoAutomaticoEditado = false;
+  responsablesCheque: Client[] = [];
 
   constructor(
     @Inject(MAT_DIALOG_DATA) public readonly data: TotalSaleData,
     private readonly dialogRef: MatDialogRef<TotalSaleComponent>,
     private readonly dialog: MatDialog,
     private readonly toastr: ToastrService,
+    private readonly clientService?: ClientService,
   ) {}
 
   ngOnInit(): void {
-    this.pagos = [{ medioPago: 'EFECTIVO', monto: this.totalVenta, referencia: null }];
+    this.pagos = [{ medioPago: 'EFECTIVO', monto: moneyCentsToApi(this.totalVentaCentavos), referencia: null }];
+    this.cargarResponsablesCheque();
   }
 
   get totalVenta(): number {
-    return this.redondear(Number(this.data.totalPrice) || 0);
+    return moneyCentsToApi(this.totalVentaCentavos);
   }
 
   get totalIngresado(): number {
-    return this.redondear(this.pagos.reduce((total, pago) => total + (Number(pago.monto) || 0), 0));
+    const total = this.totalIngresadoCentavos;
+    return total === null ? 0 : moneyCentsToApi(total);
   }
 
   get restante(): number {
-    return this.redondear(this.totalVenta - this.totalIngresado);
+    const restante = this.restanteCentavos;
+    return restante === null ? 0 : moneyCentsToApi(restante);
   }
 
   get totalCuentaCorriente(): number {
-    return this.redondear(this.pagos.filter(pago => pago.medioPago === 'CUENTA_CORRIENTE').reduce((total, pago) => total + (Number(pago.monto) || 0), 0));
+    const total = this.totalCuentaCorrienteCentavos;
+    return total === null ? 0 : moneyCentsToApi(total);
   }
 
-  get saldoCuentaCorriente(): number { return Math.max(0, Number(this.data.cuentaCorriente?.disponible) || 0); }
+  get saldoCuentaCorriente(): number { return moneyCentsToApi(this.saldoCuentaCorrienteCentavos); }
 
   get cuentaCorrienteInvalida(): boolean {
-    return this.totalCuentaCorriente > 0 && (!this.data.cuentaCorriente?.habilitada || this.totalCuentaCorriente > this.saldoCuentaCorriente + 0.009);
+    const total = this.totalCuentaCorrienteCentavos;
+    return total === null || (total > 0n && (!this.data.cuentaCorriente?.habilitada || compareMoneyCents(total, this.saldoCuentaCorrienteCentavos) > 0));
   }
 
   get puedeConfirmar(): boolean {
+    const restante = this.restanteCentavos;
     return this.pagos.length > 0 &&
-      this.pagos.every(pago => Number(pago.monto) > 0) &&
-      Math.abs(this.restante) < 0.01;
+      this.pagos.every(pago => (toMoneyCents(pago.monto) ?? 0n) > 0n) &&
+      restante === 0n &&
+      !this.pagos.some(pago => pago.medioPago === 'CHEQUE' && this.chequeInvalido(pago));
+  }
+
+  get tienePagosCheque(): boolean {
+    return this.pagos.some((pago) => pago.medioPago === 'CHEQUE');
   }
 
   agregarPago(): void {
+    const restante = this.restanteCentavos;
     this.pagos = [
       ...this.pagos,
-      { medioPago: 'EFECTIVO', monto: Math.max(0, this.restante), referencia: null },
+      { medioPago: 'EFECTIVO', monto: moneyCentsToApi(restante !== null && restante > 0n ? restante : 0n), referencia: null },
     ];
   }
+  prepararCheque(pago: PagoTicketRequest): void { if (pago.medioPago === 'CHEQUE' && !pago.datosCheque) pago.datosCheque = { banco:'', numeroCheque:'', titularCheque:'', documentoEmisor:null, responsableReclamoId:null, importe:pago.monto, fechaEmision:'', fechaCobro:'' }; }
+  chequeInvalido(pago: PagoTicketRequest): boolean { const c=pago.datosCheque; return !c || !c.banco.trim() || !c.numeroCheque.trim() || !c.titularCheque.trim() || !c.documentoEmisor?.trim() || !c.responsableReclamoId || (toMoneyCents(c.importe) ?? 0n) <= 0n || toMoneyCents(c.importe)!==toMoneyCents(pago.monto) || !c.fechaEmision || !c.fechaCobro || c.fechaCobro < c.fechaEmision; }
+  crearResponsableCheque(): void { this.dialog.open(FormClientComponent, { disableClose: true, autoFocus: true, hasBackdrop: true, data: { tipo: 'createClient' } }).afterClosed().subscribe((cliente?: Client) => { if (!cliente) return; this.cargarResponsablesCheque(cliente.id); }); }
 
   eliminarPago(index: number): void {
     if (this.pagos.length <= 1) {
@@ -126,12 +148,15 @@ export class TotalSaleComponent implements OnInit {
 
     const pagos = this.pagos.map(pago => ({
       medioPago: pago.medioPago,
-      monto: this.redondear(Number(pago.monto)),
+      monto: moneyCentsToApi(toMoneyCents(pago.monto)!),
       referencia: pago.referencia?.trim() || null,
+      datosCheque: pago.datosCheque || null,
     }));
 
-    this.dialogRef.close({ pagos, totalPrice: this.totalVenta });
+    this.dialogRef.close({ pagos, totalPrice: this.totalVenta, pagoAutomatico: !this.pagoAutomaticoEditado && pagos.length === 1 });
   }
+
+  marcarPagoAutomaticoEditado(): void { this.pagoAutomaticoEditado = true; }
 
   cancelar(): void {
     this.dialogRef.close();
@@ -140,8 +165,30 @@ export class TotalSaleComponent implements OnInit {
   private mostrarSaldoInsuficiente(): void {
     this.dialog.open(SaldoInsuficienteDialogComponent, { width: '480px', maxWidth: '94vw', autoFocus: false, data: { cliente: this.data.clienteNombre || 'el cliente seleccionado', disponible: this.saldoCuentaCorriente, solicitado: this.totalCuentaCorriente, sinCuenta: !this.data.cuentaCorriente?.habilitada } });
   }
+  private cargarResponsablesCheque(seleccionarId?: number): void { this.clientService?.getClients().subscribe({ next: (clientes) => { this.responsablesCheque = clientes.filter((cliente) => !this.esConsumidorFinal(cliente)); if (seleccionarId && this.responsablesCheque.some((cliente) => cliente.id === seleccionarId)) this.pagos.filter((pago) => pago.medioPago === 'CHEQUE').forEach((pago) => { if (pago.datosCheque) pago.datosCheque.responsableReclamoId = seleccionarId; }); }, error: () => this.toastr.error('No se pudieron cargar los responsables de cheque.') }); }
+  private esConsumidorFinal(cliente: Client): boolean { return String(cliente.cuit ?? '').replace(/\D/g, '') === '0' || cliente.condicionIva === 'CONSUMIDOR_FINAL'; }
 
-  private redondear(valor: number): number {
-    return Math.round((valor + Number.EPSILON) * 100) / 100;
+  private get totalVentaCentavos(): bigint {
+    return toMoneyCents(this.data.totalPrice) ?? 0n;
+  }
+
+  private get totalIngresadoCentavos(): bigint | null {
+    const importes = this.pagos.map(pago => toMoneyCents(pago.monto));
+    return importes.some((importe): importe is null => importe === null) ? null : sumMoneyCents(importes as bigint[]);
+  }
+
+  private get restanteCentavos(): bigint | null {
+    const ingresado = this.totalIngresadoCentavos;
+    return ingresado === null ? null : subtractMoneyCents(this.totalVentaCentavos, ingresado);
+  }
+
+  private get totalCuentaCorrienteCentavos(): bigint | null {
+    const importes = this.pagos.filter(pago => pago.medioPago === 'CUENTA_CORRIENTE').map(pago => toMoneyCents(pago.monto));
+    return importes.some((importe): importe is null => importe === null) ? null : sumMoneyCents(importes as bigint[]);
+  }
+
+  private get saldoCuentaCorrienteCentavos(): bigint {
+    const saldo = toMoneyCents(this.data.cuentaCorriente?.disponible);
+    return saldo !== null && saldo > 0n ? saldo : 0n;
   }
 }

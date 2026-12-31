@@ -8,3 +8,4 @@
 .order-dialog__checkout { gap:12px; }
 .order-dialog__totals { gap:12px 20px; }
 @media (max-width:600px) { .order-dialog__footer { padding:12px; gap:14px; }.order-dialog__header { padding:12px; }.order-dialog__content { padding:12px 0; } }
+.order-dialog__header { border:0; border-radius:0; color:#fff; background:linear-gradient(135deg, #39216d, #7955bb); }.order-dialog__identity p,.order-dialog__identity h2,.order-dialog__identity small,.order-dialog__header button { color:#fff; }.order-dialog__identity > div span { color:#fff; background:rgba(255,255,255,.18); }

@@ -5,6 +5,8 @@ import { of, Subject, throwError } from 'rxjs';
 import { AdministracionService } from '../../../services/administracion.service';
 import { TokenService } from '../../../services/token.service';
 import { UiRefreshService } from '../../../services/ui-refresh.service';
+import { LicenseService } from '../../../services/license.service';
+import { EnvasesService } from '../../../pages/envases/envases.service';
 import { VerticalMenuComponent } from './vertical-menu.component';
 
 describe('VerticalMenuComponent business profile visibility', () => {
@@ -23,12 +25,20 @@ describe('VerticalMenuComponent business profile visibility', () => {
     await TestBed.configureTestingModule({
       imports: [VerticalMenuComponent, RouterTestingModule],
       providers: [
+        { provide: EnvasesService, useValue: { consultar: () => of(false), activo: () => false } },
         { provide: AdministracionService, useValue: company },
         { provide: TokenService, useValue: token },
         { provide: UiRefreshService, useValue: { logoActualizado$: new Subject<void>() } },
+        { provide: LicenseService, useValue: { obtenerEstado: () => of({ status: 'VALID' }) } },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(VerticalMenuComponent);
+  });
+
+  it('oculta Envases retornables cuando la configuración está apagada', () => {
+    company.obtenerEmpresa.and.returnValue(of({ businessType: 'RETAIL' } as any));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('Envases retornables');
   });
 
   const salonVisible = () => fixture.nativeElement.textContent.includes('Salón');

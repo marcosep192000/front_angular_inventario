@@ -4,13 +4,31 @@
 
 .pay-supplier-container {
   width: 100%;
-  max-width: 1250px;
+  max-width: min(1600px, 96vw);
   margin: 0 auto;
-  padding: 20px;
+  padding: 12px;
   box-sizing: border-box;
   background: #f5f6fa;
   min-height: 100%;
 }
+.credits-panel { margin: 12px 0 0; padding: 0; overflow: hidden; }
+.credits-panel-toggle { box-shadow: none; }
+.credits-panel-toggle mat-panel-title { font-weight: 700; color: #39216d; }
+.credits-panel-toggle mat-panel-description { justify-content: flex-end; color: #56358e; font-weight: 700; }
+.credits-summary,.credit-group-totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.credits-summary { margin: 12px 0; }
+.credits-summary div,.credit-group-totals span { display: grid; gap: 3px; padding: 10px; border-radius: 8px; background: #f6f1fb; color: #543584; }
+.credits-summary span { font-size: 12px; color: #685d78; }
+.credits-accordion { display: block; }
+.credits-accordion mat-expansion-panel { margin-bottom: 8px; border: 1px solid #e6def1; box-shadow: none; }
+.credits-accordion mat-panel-description { justify-content: flex-end; color: #66587b; }
+.credit-group-totals { margin: 4px 0 8px; font-size: 13px; }
+.credit-row { display: grid; grid-template-columns: 1.2fr repeat(3, minmax(0, 1fr)) auto; gap: 10px; align-items: center; padding: 12px; border-bottom: 1px solid #e6def1; }
+.credit-row:last-child { border-bottom: 0; }
+.credit-row small { display: block; color: #666; }
+.credit-history { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 8px; background: #f6f1fb; font-size: 13px; }
+.return-indicator { display: inline-flex; align-items: center; padding: 3px 7px; border-radius: 999px; background: #eee5fb; color: #56358e; font-size: 11px; font-weight: 700; white-space: nowrap; }
+@media (max-width: 720px) { .credits-summary,.credit-group-totals,.credit-row { grid-template-columns: 1fr 1fr; } .credits-accordion mat-panel-description { display: none; } }
 
 
 /* =========================================================
@@ -444,15 +462,6 @@ table {
 }
 
 th {
-  padding: 14px;
-
-  background: #f5f5f8;
-
-  color: #555;
-
-  font-size: 12px;
-
-  font-weight: 700;
 
   text-align: left;
 
@@ -460,20 +469,10 @@ th {
 }
 
 td {
-  padding: 14px;
-
-  border-top: 1px solid #eeeeee;
-
-  color: #444;
-
-  font-size: 13px;
 
   white-space: nowrap;
 }
 
-tr:hover td {
-  background: #faf9fd;
-}
 
 
 /* =========================================================
@@ -483,6 +482,8 @@ tr:hover td {
 .tabla-facturas td:first-child {
   color: #673ab7;
 }
+.tabla-facturas { min-width: 1040px; }
+.tabla-facturas th:last-child,.tabla-facturas td:last-child { position: sticky; right: 0; background: #fff; box-shadow: -4px 0 8px rgba(0,0,0,.04); }
 
 
 /* =========================================================
@@ -515,9 +516,7 @@ tr:hover td {
 
 .acciones-tabla {
   display: flex;
-
   align-items: center;
-
   gap: 7px;
 }
 
@@ -525,7 +524,37 @@ tr:hover td {
   white-space: nowrap;
 }
 
-.acciones-tabla mat-icon {
+.acciones-factura {
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+.acciones-factura button {
+  height: 36px;
+}
+
+.acciones-factura button[mat-icon-button] {
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  padding: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.acciones-factura button[mat-raised-button] {
+  min-height: 36px;
+  line-height: 36px;
+}
+
+.acciones-factura button[mat-icon-button] mat-icon {
+  margin: 0;
+}
+
+.acciones-factura button[mat-raised-button] mat-icon {
   margin-right: 4px;
 }
 
@@ -556,6 +585,18 @@ tr:hover td {
   background: #e8f5e9;
 
   color: #2e7d32;
+}
+
+.estado-credito {
+  background: #ede7f6;
+
+  color: #5e35b1;
+}
+
+.estado-mixta {
+  background: #e0f2f1;
+
+  color: #00796b;
 }
 
 .estado-pendiente {
@@ -885,6 +926,8 @@ mat-form-field {
 }
 
 ::ng-deep .detalle-factura-dialog .mat-mdc-dialog-surface {
+  padding: 0;
+  overflow: hidden;
   border: 1px solid #dcd3ea;
   border-radius: 16px;
   background: #f6f3fb;

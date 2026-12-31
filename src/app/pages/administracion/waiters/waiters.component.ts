@@ -36,7 +36,7 @@ export class WaitersComponent implements OnInit {
     error: () => { this.loading = false; this.toast.error('No se pudieron cargar los mozos.'); },
   }); }
   newWaiter(): void { this.selected = undefined; this.form.reset({ nombre:'', apellido:'', email:'', password:'', pais:'', enabled:true, pin:'' }); }
-  edit(user: UsuarioEmpresa): void { this.selected = user; this.form.reset({ nombre:user.nombre, apellido:user.apellido, email:user.email, password:'', pais:user.pais ?? '', enabled:user.enabled, pin:'' }); }
+  edit(user: UsuarioEmpresa): void { this.selected = user; this.form.reset({ nombre:user.nombre ?? '', apellido:user.apellido ?? '', email:user.email ?? '', password:'', pais:user.pais ?? '', enabled:user.enabled, pin:'' }); }
   save(): void {
     if (this.form.invalid || this.saving) { this.form.markAllAsTouched(); return; }
     const value = this.form.getRawValue();
@@ -52,7 +52,7 @@ export class WaitersComponent implements OnInit {
   }
   disablePin(user: UsuarioEmpresa): void { if (!confirm(`¿Deshabilitar el acceso móvil de ${user.nombre}?`)) return; this.admin.configurarPinMozoAdministrado(user.id, null, false).subscribe({next:()=>{this.toast.success('Acceso móvil deshabilitado.');this.load();},error:()=>this.toast.error('No se pudo deshabilitar el PIN.')}); }
   toggle(user: UsuarioEmpresa): void {
-    const request: UsuarioEmpresaRequest = {nombre:user.nombre,apellido:user.apellido,email:user.email,pais:user.pais,role:'VENDEDOR',enabled:!user.enabled,permissions:[MOZO]};
+    const request: UsuarioEmpresaRequest = {nombre:(user.nombre ?? '').trim(),apellido:(user.apellido ?? '').trim(),email:(user.email ?? '').trim(),pais:user.pais,role:'VENDEDOR',enabled:!user.enabled,permissions:[MOZO]};
     this.admin.actualizarMozo(user.id, request).subscribe({next:()=>{this.toast.success(user.enabled?'Mozo deshabilitado.':'Mozo habilitado.');this.load();},error:()=>this.toast.error('No se pudo actualizar el estado.')});
   }
 }

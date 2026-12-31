@@ -12,6 +12,8 @@
   color: #fff;
   background: linear-gradient(135deg, #4c2a72, #7445ad);
 }
+.mode-dialog header > div:last-of-type { min-width: 0; flex: 1; }
+.mode-dialog .dialog-close { margin-left: auto; color: #fff; }
 .mode-dialog[data-mode="ARCA"] header {
   background: linear-gradient(135deg, #155f47, #248b68);
 }

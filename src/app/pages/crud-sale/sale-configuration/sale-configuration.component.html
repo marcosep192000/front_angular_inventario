@@ -19,7 +19,7 @@
             data.config.unit?.name || "Unidad base"
           }}</mat-option
           ><mat-option *ngFor="let p of presentations" [value]="p.id"
-            >{{ p.name }} · 1 = {{ p.conversionFactor }}
+            >{{ p.name }} · 1 = {{ p.baseQuantityPerPresentation ?? p.conversionFactor }}
             {{ data.config.unit?.symbol }}</mat-option
           ></mat-select
         ></mat-form-field

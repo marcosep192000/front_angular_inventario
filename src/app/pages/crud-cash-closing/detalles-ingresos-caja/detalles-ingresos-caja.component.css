@@ -133,9 +133,9 @@
 
 .tabla-detalles thead{
 
-    background:#522e92;
 
-    color:white;
+
+
 
     position:sticky;
 
@@ -147,25 +147,17 @@
 
 .tabla-detalles th{
 
-    padding:13px;
-
     text-align:center;
 
-    font-size:14px;
 
-    font-weight:600;
+
+
 
 }
 
 .tabla-detalles td{
 
-    padding:12px;
-
     text-align:center;
-
-    font-size:14px;
-
-    border-bottom:1px solid #EEEEEE;
 
 }
 
@@ -175,15 +167,11 @@
 
 }
 
-.tabla-detalles tbody tr:nth-child(even){
 
-    background:#FAFAFA;
-
-}
 
 .tabla-detalles tbody tr:hover{
 
-    background:#F3ECFF;
+
 
 }
 
@@ -412,6 +400,10 @@ button[mat-icon-button]:hover{
 
 }
 
+.egresos-bancarios{margin-top:18px;border:1px solid #d9e4f1;border-radius:10px;padding:16px;background:#fbfdff}.egresos-bancarios h3{margin:0;color:#263d59;font-size:17px}.egresos-bancarios>p{margin:5px 0 12px;color:#61708a;font-size:.9rem}.bancos-estado{display:flex;align-items:center;gap:9px;min-height:42px;color:#667085}.bancos-estado.no-disponible{color:#ad342d}.tabla-bancos{max-height:210px;flex:none}.subtotal-bancario{margin-top:12px;text-align:right;color:#175a91;font-weight:700}
+.resumen-egresos-informativo{margin-top:18px;padding:16px;border:1px solid #ded5ee;border-radius:10px;background:#fff}.resumen-egresos-informativo h3{margin:0 0 12px;color:#39216d;font-size:17px}.resumen-egresos-filas{display:grid;gap:8px}.resumen-egresos-filas>div{display:flex;justify-content:space-between;gap:16px;color:#625b70}.resumen-egresos-filas strong{color:#38215d}.total-general-informativo{padding-top:10px;border-top:1px solid #e8e1f0;font-size:1.02rem;font-weight:700}.resumen-egresos-informativo p{margin:12px 0 0;color:#756b85;font-size:.84rem}
+.egresos-unificados{display:grid;gap:12px}.tabla-egresos-unificados{max-height:360px;flex:none}.total-egresos-unificado{display:flex;justify-content:space-between;gap:16px;padding:14px 16px;border-radius:10px;background:linear-gradient(135deg,#39216d,#7955bb);color:#fff}.total-egresos-unificado strong{font-size:1.2rem}.nota-egresos-unificados{margin:0;color:#756b85;font-size:.85rem}
+
 /*==========================================================
       BOTÓN MATERIAL
 ==========================================================*/
@@ -502,13 +494,15 @@ button[mat-raised-button]{
   font-weight: 600;
 }
 
+.referencia-cheque,.origen-historico{display:block;margin-top:4px;font-size:.75rem}.referencia-cheque{color:#5b3925;font-weight:700}.origen-historico{color:#756b85}
+
 .icono-cheque {
   font-size: 16px;
 }
 
 /* Lenguaje visual compartido con Caja y ventas facturadas. */
-.detalle-caja-container{border:1px solid #e6dff0;border-radius:16px;box-shadow:0 20px 48px rgba(52,33,82,.18);background:#fcfbfe}.modal-header{padding:20px 24px!important;color:#fff!important;background:linear-gradient(135deg,#39216d,#7955bb)!important}.modal-header .titulo{color:#fff}.modal-header .btn-cerrar{color:#fff}.contenido{padding:20px 24px;background:#fcfbfe}.subtitulo{padding:11px 13px;border-left:4px solid #7955bb;border-radius:8px;background:#f3effa;color:#48306e;font-size:.9rem}.tabla-wrapper{border-color:#e5ddec;border-radius:11px;box-shadow:0 4px 12px rgba(57,33,109,.05)}.tabla-detalles thead{background:#f1ecf8;color:#54358a}.tabla-detalles tbody tr:hover{background:#f8f4ff}.tabla-detalles td{border-bottom-color:#eee8f4}.cards-resumen{grid-template-columns:repeat(5,1fr)}.card-resumen{border-color:#e5ddec;background:#fff}.card-total{background:linear-gradient(135deg,#39216d,#7955bb);box-shadow:0 10px 20px rgba(57,33,109,.2)}.acciones{background:#fff;border-top-color:#e9e2f1}@media(max-width:1100px){.cards-resumen{grid-template-columns:repeat(2,1fr)}}
+.detalle-caja-container{border:1px solid #e6dff0;border-radius:16px;box-shadow:0 20px 48px rgba(52,33,82,.18);background:#fcfbfe}.modal-header{padding:20px 24px!important;color:#fff!important;background:linear-gradient(135deg,#39216d,#7955bb)!important}.modal-header .titulo{color:#fff}.modal-header .btn-cerrar{color:#fff}.contenido{padding:20px 24px;background:#fcfbfe}.subtitulo{padding:11px 13px;border-left:4px solid #7955bb;border-radius:8px;background:#f3effa;color:#48306e;font-size:.9rem}.tabla-wrapper{border-color:#e5ddec;border-radius:11px;box-shadow:0 4px 12px rgba(57,33,109,.05)}.cards-resumen{grid-template-columns:repeat(5,1fr)}.card-resumen{border-color:#e5ddec;background:#fff}.card-total{background:linear-gradient(135deg,#39216d,#7955bb);box-shadow:0 10px 20px rgba(57,33,109,.2)}.acciones{background:#fff;border-top-color:#e9e2f1}@media(max-width:1100px){.cards-resumen{grid-template-columns:repeat(2,1fr)}}
 
 .ventas-dia{margin-bottom:18px;padding:16px;border:1px solid #ded5ee;border-radius:12px;background:linear-gradient(135deg,#fbf9ff,#f6f2ff)}
-.ventas-header,.ventas-header>div{display:flex;align-items:center;gap:10px}.ventas-header{justify-content:space-between}.ventas-header mat-icon{color:#522e92}.ventas-header h3{margin:0;color:#39216d;font-size:1rem}.ventas-header span,.ventas-header small{font-size:.76rem;color:#756b85}.contador-ventas{padding:5px 9px;border-radius:99px;background:#e8dffc;color:#522e92;font-weight:700;font-size:.75rem!important}.metricas-ventas{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}.metricas-ventas article{padding:11px;border-radius:9px;background:#fff;border:1px solid #e7e0f2}.metricas-ventas span{display:block;color:#71677f;font-size:.75rem}.metricas-ventas strong{display:block;margin-top:4px;color:#38215d;font-size:1rem}.tabla-ventas{max-height:195px;overflow:auto;border:1px solid #ded5ee;border-radius:9px;background:#fff}.tabla-ventas table{width:100%;border-collapse:collapse}.tabla-ventas th{padding:9px;background:#63409c;color:#fff;font-size:.72rem;text-align:left}.tabla-ventas td{padding:8px;border-bottom:1px solid #eee9f5;font-size:.8rem}.tabla-ventas small{display:block;color:#7b7289;margin-top:2px}.sin-ventas{margin:14px 0 0;color:#756b85;font-size:.82rem}.otros-ingresos{margin:0;padding:12px 14px;background:#faf8ff;color:#522e92;font-size:.88rem}
+.ventas-header,.ventas-header>div{display:flex;align-items:center;gap:10px}.ventas-header{justify-content:space-between}.ventas-header mat-icon{color:#522e92}.ventas-header h3{margin:0;color:#39216d;font-size:1rem}.ventas-header span,.ventas-header small{font-size:.76rem;color:#756b85}.contador-ventas{padding:5px 9px;border-radius:99px;background:#e8dffc;color:#522e92;font-weight:700;font-size:.75rem!important}.metricas-ventas{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}.metricas-ventas article{padding:11px;border-radius:9px;background:#fff;border:1px solid #e7e0f2}.metricas-ventas span{display:block;color:#71677f;font-size:.75rem}.metricas-ventas strong{display:block;margin-top:4px;color:#38215d;font-size:1rem}.tabla-ventas{max-height:195px;overflow:auto;border:1px solid #ded5ee;border-radius:9px;background:#fff}.tabla-ventas table{width:100%;border-collapse:collapse}.tabla-ventas th{text-align:left}.tabla-ventas td{padding:8px;border-bottom:1px solid #eee9f5;font-size:.8rem}.tabla-ventas small{display:block;color:#7b7289;margin-top:2px}.sin-ventas{margin:14px 0 0;color:#756b85;font-size:.82rem}.otros-ingresos{margin:0;padding:12px 14px;background:#faf8ff;color:#522e92;font-size:.88rem}
 @media(max-width:700px){.metricas-ventas{grid-template-columns:1fr}.ventas-header{align-items:flex-start}.tabla-ventas{overflow:auto}.tabla-ventas table{min-width:700px}}

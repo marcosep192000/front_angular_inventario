@@ -400,6 +400,20 @@ table {
   overscroll-behavior: contain;
 }
 
+/* El detalle de factura de proveedor tiene un único área desplazable. */
+.detalle-factura-dialog .mat-mdc-dialog-container,
+.detalle-factura-dialog .mat-mdc-dialog-surface {
+  display: flex;
+  height: min(90vh, 90dvh);
+  min-height: 0;
+  max-height: min(90vh, 90dvh) !important;
+  overflow: hidden !important;
+}
+
+.detalle-factura-dialog .mat-mdc-dialog-surface {
+  width: 100%;
+}
+
 /* Solo los diálogos estructurados con mat-dialog-content delegan allí el
    desplazamiento. Los diálogos personalizados conservan el scroll normal de
    la superficie para no cortar detalles o comprobantes extensos. */

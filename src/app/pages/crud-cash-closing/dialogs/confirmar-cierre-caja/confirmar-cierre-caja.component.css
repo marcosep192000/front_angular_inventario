@@ -110,6 +110,38 @@ mat-dialog-content {
   line-height: 1.6;
 }
 
+.resumen-diferencia {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 18px;
+  text-align: left;
+}
+
+.resumen-diferencia > p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: #6d5a20;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.resumen-diferencia div {
+  padding: 10px;
+  border: 1px solid #e7dfed;
+  border-radius: 9px;
+  background: #faf8fc;
+}
+
+.resumen-diferencia span,
+.resumen-diferencia strong { display: block; }
+.resumen-diferencia span { color: #756c80; font-size: 11px; }
+.resumen-diferencia strong { margin-top: 4px; color: #3d285d; font-size: 13px; }
+.resumen-diferencia .diferencia { border-color: #f0c4c4; background: #fff5f5; }
+.resumen-diferencia.sobrante .diferencia { border-color: #b9dfc0; background: #f2fbf4; }
+.resumen-diferencia.faltante .diferencia strong { color: #b3261e; }
+.resumen-diferencia.sobrante .diferencia strong { color: #22733a; }
+
 
 /* ==========================================================
    ADVERTENCIA
@@ -310,5 +342,7 @@ mat-dialog-actions button:focus-visible {
   mat-dialog-actions button {
     width: 100%;
   }
+
+  .resumen-diferencia { grid-template-columns: 1fr; }
 
 }

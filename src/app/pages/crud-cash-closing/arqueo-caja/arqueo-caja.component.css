@@ -3,13 +3,15 @@
    ========================================================== */
 
 .detalle-caja-container {
-  width: 80vw;
-  max-width: 1300px;
-  height: 80vh;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  max-height: 92dvh;
+  box-sizing: border-box;
 
-  background: #df2121;
+  background: #fff;
 
-  border-radius: 5px;
+  border-radius: 16px;
 
   overflow: hidden;
 
@@ -42,7 +44,10 @@
   padding: 20px 26px;
 
   flex-shrink: 0;
+  position: relative;
 }
+.dialog-close { position: absolute; top: 12px; right: 14px; color: #fff; }
+.fecha-header { margin-right: 42px; }
 
 .titulo {
   margin: 0;
@@ -89,16 +94,45 @@
   display: flex;
   flex-direction: column;
 
-  gap: 22px;
+  gap: 14px;
 
-  padding: 22px;
+  padding: 16px 22px;
 
   overflow-y: auto;
 
   overflow-x: hidden;
+  min-width: 0;
 
-  background: #f7f7f9;
+  background: #fff;
 }
+.resumen-compacto{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.resumen-compacto>div,.retiro-resultados>div{padding:9px 12px;border:1px solid #e7e0ef;border-radius:8px;background:#fff}.resumen-compacto span,.retiro-resultados span{display:block;color:#756b85;font-size:12px}.resumen-compacto strong,.retiro-resultados strong{display:block;color:#38215d;font-size:16px;margin-top:3px}.cash-workflow{display:grid;grid-template-columns:1.25fr .75fr;gap:10px}.cash-workflow .conteo-card{padding:12px;border:1px solid #e4e4e4;border-radius:10px}.cash-workflow h3{display:flex;align-items:center;gap:7px;margin:0 0 10px;color:#522e92;font-size:16px}.cash-values{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:10px;align-items:center}.cash-values>div:first-child{padding:9px 12px;background:#faf8ff;border-radius:8px}.cash-values span{display:block;color:#756b85;font-size:12px}.cash-values strong{display:block;margin-top:4px;font-size:16px}.cash-values mat-form-field,.cash-workflow mat-form-field{width:100%;margin:0}.diferencia-card{padding:9px 12px;border-radius:8px;background:#f5f1fa}.diferencia-card.positivo{background:#eaf7ee;color:#287a43}.diferencia-card.negativo{background:#fff0ef;color:#b23b32}.diferencia-card small{display:block;margin-top:3px}.retiro-resultados{display:grid;grid-template-columns:1fr 1.2fr;gap:8px}.proxima-caja{background:#f0eafa!important;color:#522e92}.collapsible-section{border:1px solid #e4e0ea;border-radius:9px;background:#fff}.collapsible-section>summary{display:flex;align-items:center;gap:8px;padding:9px 12px;cursor:pointer;list-style:none;color:#522e92;font-weight:600}.collapsible-section>summary::-webkit-details-marker{display:none}.collapsible-section>summary::after{content:'expand_more';font-family:'Material Icons';margin-left:auto}.collapsible-section[open]>summary::after{content:'expand_less'}.collapsible-section summary small{color:#756b85;font-weight:400;font-size:12px}.compact-payment-table{width:100%;border-collapse:collapse;font-size:12px}.compact-payment-table th,.compact-payment-table td{padding:7px 10px;text-align:right;border-top:1px solid #eee9f5}.compact-payment-table th:first-child,.compact-payment-table td:first-child{text-align:left}.banco-resumen-card{margin:10px 12px;padding:10px;width:calc(100% - 24px);border:1px solid #e4e0ea;border-radius:7px;background:#faf8ff;text-align:left}.acciones{position:sticky;bottom:0;z-index:2;display:flex;justify-content:flex-end;gap:8px;padding:10px 20px;background:#fff;border-top:1px solid #e8e2ef}.acciones button[color=primary]{background:#522e92;color:#fff}@media(max-width:800px){.cash-workflow,.cash-values{grid-template-columns:1fr}.resumen-compacto{grid-template-columns:1fr}.retiro-resultados{grid-template-columns:1fr}}
+
+.collapsible-section {
+  border: 1px solid #e4e4e4;
+  border-radius: 12px;
+  background: #fff;
+  overflow: hidden;
+}
+.collapsible-section > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 10px 14px;
+  cursor: pointer;
+  list-style: none;
+  color: #522e92;
+  font-weight: 600;
+}
+.collapsible-section > summary::-webkit-details-marker { display: none; }
+.collapsible-section > summary::after { content: 'expand_more'; font-family: 'Material Icons'; margin-left: auto; }
+.collapsible-section[open] > summary::after { content: 'expand_less'; }
+.collapsible-section > summary small { color: #777; font-size: 12px; font-weight: 400; }
+.collapsible-content { padding: 0 14px 14px; }
+.medios-pago-section .medios-pago-grid { gap: 8px; }
+.medios-pago-section .medio-pago-card { padding: 10px; border-radius: 8px; }
+.acciones { position: sticky; bottom: 0; z-index: 2; padding: 12px 22px; background: #fff; border-top: 1px solid #e8e2ef; }
+.acciones button[color="primary"] { background: #522e92; color: #fff; }
 
 
 /* ==========================================================
@@ -111,7 +145,17 @@
   grid-template-columns:
     repeat(4, minmax(0, 1fr));
 
-  gap: 16px;
+  gap: 10px;
+}
+
+.cards-resumen > *,
+.cards-medios > *,
+.conteo-grid > *,
+.medios-pago-grid > *,
+.seccion-arqueo,
+.medio-pago-card {
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .card-resumen {
@@ -127,7 +171,7 @@
 
   border-radius: 12px;
 
-  padding: 18px;
+  padding: 11px 14px;
 
   transition:
     transform 0.2s ease,
@@ -145,8 +189,8 @@
 }
 
 .icono {
-  width: 54px;
-  height: 54px;
+  width: 38px;
+  height: 38px;
 
   border-radius: 50%;
 
@@ -183,7 +227,7 @@
 .valor {
   margin-top: 5px;
 
-  font-size: 21px;
+  font-size: 17px;
 
   font-weight: 700;
 
@@ -230,6 +274,8 @@
   box-shadow:
     0 3px 10px rgba(0, 0, 0, 0.04);
 }
+
+.banco-resumen-card{width:100%;text-align:left;cursor:pointer;font:inherit;color:inherit}.banco-resumen-card:hover{border-color:#cfc2e2}.medio-icono.banco{background:#ede7f6}.banco-resumen-cargando{display:flex;align-items:center;gap:10px;color:#667085}.banco-resumen-no-disponible{color:#ad342d;font-size:.9rem}.banco-resumen-datos{display:grid;gap:6px;color:#667085;font-size:.9rem}.banco-resumen-datos strong{color:#175a91;font-size:1rem}.banco-resumen-datos small{font-size:.84rem}.banco-resumen-aclaracion{margin:14px 0 0;color:#61708a;font-size:.86rem;font-weight:600}
 
 .seccion-header {
   display: flex;
@@ -521,7 +567,8 @@
 
   max-height: 430px;
 
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: auto;
 
   border-radius: 10px;
 
@@ -548,7 +595,6 @@
    ========================================================== */
 
 .mat-mdc-header-row {
-  background: #522e92;
 
   position: sticky;
 
@@ -558,19 +604,12 @@
 }
 
 .mat-mdc-header-cell {
-  color: #ffffff !important;
-
-  font-weight: 600;
-
-  font-size: 13px;
 
   text-align: center;
 
   border-bottom: none;
 
   white-space: nowrap;
-
-  padding: 14px 12px;
 }
 
 
@@ -589,20 +628,8 @@
   background: #fafafa;
 }
 
-.mat-mdc-row:hover {
-  background: #f2eef8 !important;
-}
-
 .mat-mdc-cell {
   text-align: center;
-
-  font-size: 13px;
-
-  color: #424242;
-
-  padding: 12px;
-
-  border-bottom: 1px solid #eeeeee;
 
   white-space: nowrap;
 }
@@ -839,6 +866,8 @@ button[mat-stroked-button] {
   }
 }
 
+@media (max-width: 900px){.fila-banco{grid-template-columns:1fr}.banco-saldo{justify-items:start}.banco-periodo{grid-template-columns:1fr}.banco-periodo small{grid-column:auto}.seccion-bancos .seccion-header{align-items:flex-start;gap:12px;flex-direction:column}}
+
 
 /* ==========================================================
    MOBILE PEQUEÑO
@@ -932,7 +961,7 @@ button[mat-stroked-button] {
 
 .medios-pago-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 16px;
 }
 
@@ -1055,7 +1084,7 @@ button[mat-stroked-button] {
 .medio-pago-detalles {
     display: grid;
 
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
 
     gap: 10px;
 }
@@ -1145,3 +1174,18 @@ button[mat-stroked-button] {
     }
 
 }
+/* Ajuste UI_011: un solo desplazamiento en el cuerpo del modal. */
+.detalle-caja-container{height:min(92dvh,760px);max-height:92dvh;min-height:0;overflow:hidden}
+.modal-header,.acciones{flex:0 0 auto}
+.contenido{min-height:0;flex:1 1 auto;overflow-y:auto;overflow-x:hidden;gap:10px;padding:12px 20px}
+.collapsible-section{overflow:visible;flex:0 0 auto}
+.collapsible-section[open]{height:auto}
+.collapsible-section>summary{min-height:0}
+.compact-payment-table{display:table;width:100%;min-width:620px}
+.collapsible-section:has(.compact-payment-table){overflow-x:auto}
+.banco-resumen-card{display:block;min-height:42px}
+.diferencia-card{min-height:0!important;padding:6px 10px!important}
+.diferencia-card strong{font-size:15px!important}
+.diferencia-card small{font-size:11px}
+.acciones{position:relative;bottom:auto}
+.resumen-compacto>div{position:relative;padding-left:38px}.resumen-compacto>div::before{font-family:'Material Icons';position:absolute;left:12px;top:12px;font-size:20px;color:#522e92}.resumen-compacto>div:nth-child(1)::before{content:'account_balance_wallet'}.resumen-compacto>div:nth-child(2)::before{content:'trending_up';color:#2e7d32}.resumen-compacto>div:nth-child(3)::before{content:'trending_down';color:#c62828}.resumen-compacto>div:nth-child(1) strong{color:#522e92;font-size:21px}.resumen-compacto>div:nth-child(2) strong{color:#2e7d32;font-size:21px}.resumen-compacto>div:nth-child(3) strong{color:#c62828;font-size:21px}.cash-values>div:first-child strong{font-size:25px;font-weight:700;color:#38215d}.cash-values mat-form-field input{font-size:23px;font-weight:600}.diferencia-card strong{font-size:25px!important;font-weight:700}.retiro-resultados .proxima-caja strong{font-size:25px}.compact-payment-table thead th{background:#522e92;color:#fff;text-transform:uppercase;font-size:12px;letter-spacing:.03em}.compact-payment-table td{font-size:15px;padding:10px 12px}.compact-payment-table td:not(:first-child){font-size:16px;font-weight:600}.compact-payment-table td:nth-child(2){color:#2e7d32}.compact-payment-table td:nth-child(3){color:#c62828}.compact-payment-table td:nth-child(4){color:#522e92}.compact-payment-table td:has(+ td){}.compact-payment-table .payment-icon{font-size:18px;width:18px;height:18px;vertical-align:middle;margin-right:7px;color:#522e92}.banco-resumen-card{font-size:15px;font-weight:500;color:#522e92}.banco-resumen-card span{font-size:15px}

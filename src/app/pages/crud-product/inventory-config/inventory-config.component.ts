@@ -452,7 +452,7 @@ export class InventoryConfigComponent implements OnInit {
     });
   }
   equivalence(p: any) {
-    return `1 ${p.name} = ${p.conversionFactor} ${this.config?.unit?.symbol || 'un.'}`;
+    return `1 ${p.name} = ${p.baseQuantityPerPresentation} ${this.config?.unit?.symbol || 'un.'}`;
   }
   attributesLabel(attributes: Record<string, string>): string {
     return Object.entries(attributes)

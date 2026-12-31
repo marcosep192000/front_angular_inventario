@@ -1,3 +1,5 @@
+import { ImporteArgentinoDirective } from '../importe-argentino.directive';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import {
   Component,
   EventEmitter,
@@ -40,11 +42,12 @@ export interface ImpuestoFacturaProveedor {
 
   descripcion: string | null;
 
-  porcentaje: number;
+  porcentaje: number | null;
 
   baseImponible: number;
 
   importe: number;
+  importeManual?: boolean;
 }
 
 
@@ -53,7 +56,7 @@ export interface ImpuestoFacturaProveedor {
 
   standalone: true,
 
-  imports: [
+  imports: [ImporteArgentinoDirective, MatTooltipModule,
     CommonModule,
     FormsModule,
     MatButtonModule,
@@ -102,11 +105,14 @@ export class ImpuestosFacturaComponent
   // NUEVO IMPUESTO
   // =========================================================
 
+  expandido = false;
   nuevoTipo = '';
 
   nuevoDescripcion = '';
 
   nuevoPorcentaje: number | null = null;
+
+  nuevoImporte: number | null = null;
 
 
   // =========================================================
@@ -178,10 +184,8 @@ export class ImpuestosFacturaComponent
 
   agregarImpuesto(): void {
 
-    const porcentaje =
-      Number(
-        this.nuevoPorcentaje
-      );
+    const porcentaje = this.nuevoPorcentaje == null ? null : Number(this.nuevoPorcentaje);
+    const importeInformado = this.nuevoImporte == null ? null : Number(this.nuevoImporte);
 
 
     if (!this.nuevoTipo) {
@@ -191,29 +195,24 @@ export class ImpuestosFacturaComponent
     }
 
 
-    if (
-      !Number.isFinite(porcentaje)
-      ||
-      porcentaje <= 0
-    ) {
+    if ((porcentaje == null || !Number.isFinite(porcentaje) || porcentaje < 0)
+      && (importeInformado == null || !Number.isFinite(importeInformado) || importeInformado < 0)) {
 
       return;
 
     }
 
 
-    if (porcentaje > 100) {
+    if (porcentaje != null && porcentaje > 100) {
 
       return;
 
     }
 
 
-    const importe =
-      this.calcularImporte(
-        this.baseImponible,
-        porcentaje
-      );
+    const importe = importeInformado == null
+      ? this.calcularImporte(this.baseImponible, porcentaje ?? 0)
+      : this.redondear(importeInformado);
 
 
     const impuesto:
@@ -229,7 +228,7 @@ export class ImpuestosFacturaComponent
                ),
 
         porcentaje,
-
+        importeManual: importeInformado != null,
         baseImponible:
           this.redondear(
             this.baseImponible
@@ -295,11 +294,9 @@ export class ImpuestosFacturaComponent
               this.baseImponible
             ),
 
-          importe:
-            this.calcularImporte(
-              this.baseImponible,
-              impuesto.porcentaje
-            )
+          importe: impuesto.importeManual || impuesto.porcentaje == null
+            ? impuesto.importe
+            : this.calcularImporte(this.baseImponible, impuesto.porcentaje)
 
         })
       );
@@ -388,6 +385,8 @@ export class ImpuestosFacturaComponent
     this.nuevoDescripcion = '';
 
     this.nuevoPorcentaje = null;
+
+    this.nuevoImporte = null;
 
   }
 

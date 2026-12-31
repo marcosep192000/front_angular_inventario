@@ -29,8 +29,9 @@
   ====================================================== -->
 
     <div class="header-actions">
+      <button *ngIf="puedeAutorizarDescuentos" type="button" class="estado-caja descuento-accion" (click)="abrirDescuento()" aria-label="Aplicar descuento"><mat-icon>sell</mat-icon><span>Descuento</span></button>
       <label class="punto-caja-selector" *ngIf="puntosCaja.length > 1">
-        <span>Punto de caja</span>
+        <span class="sr-only">Punto de caja</span>
         <select [(ngModel)]="puntoCajaId" name="puntoCaja" (ngModelChange)="cambiarPuntoCaja()">
           <option [ngValue]="null">Seleccionar…</option>
           <option *ngFor="let punto of puntosCaja" [ngValue]="punto.id">{{ punto.nombre }}</option>
@@ -140,7 +141,7 @@
        ============================================================ -->
 
   <section class="buscador-card">
-    <div class="buscador">
+    <div class="buscador" [class.envases-visible]="envasesAccesoRapidoVisible">
       <!-- ICONO -->
 
       <div class="icon-search">
@@ -160,7 +161,7 @@
           aria-label="Buscar productos por nombre, código o código de barras"
           type="text"
           autocomplete="off"
-          placeholder="Buscar producto por nombre, código o código de barras..."
+          placeholder="Buscar producto por nombre o código..."
           [(ngModel)]="code"
           name="code"
           (ngModelChange)="buscarProductos($event)"
@@ -220,6 +221,11 @@
               </span>
             </div>
           </div>
+          <div #resultadoProducto class="resultado-producto resultado-combo" *ngFor="let promo of promocionesEncontradas; let j = index" [class.seleccionado]="productosEncontrados.length + j === indiceSeleccionado" [class.sin-stock]="promo.availability<=0" (mousedown)="promo.availability>0 && agregarPromocion(promo)">
+            <div class="resultado-icono"><mat-icon>redeem</mat-icon></div>
+            <div class="resultado-info"><strong>{{ promo.name }} <span class="combo-badge">COMBO</span></strong><span>{{ promo.components.length }} componente(s) · {{ promo.cashOnly ? 'Sólo efectivo' : 'Todos los medios' }}</span></div>
+            <div class="resultado-datos"><strong>{{ promo.promotionalPrice | currency:'ARS' }}</strong><span [class.sin-stock]="promo.availability <= 0">{{ promo.availability > 0 ? promo.availability + ' disponibles' : 'SIN STOCK' }}</span></div>
+          </div>
         </div>
       </div>
 
@@ -236,10 +242,12 @@
 
         <span> Buscar </span>
       </button>
-      <button mat-stroked-button color="primary" class="btn-scanner" type="button" [disabled]="creandoScanner" (click)="iniciarLectorCelular()">
-        <mat-icon>{{ creandoScanner ? 'hourglass_top' : 'smartphone' }}</mat-icon>
-        <span>{{ creandoScanner ? 'Creando sesión…' : 'Usar celular como lector' }}</span>
+      <button mat-stroked-button color="primary" class="btn-scanner" type="button" [disabled]="creandoScanner" (click)="iniciarLectorCelular()" matTooltip="Usar celular como lector" aria-label="Usar celular como lector">
+        <mat-icon>{{ creandoScanner ? 'hourglass_top' : 'qr_code_scanner' }}</mat-icon>
       </button>
+      <button mat-stroked-button color="primary" class="btn-service" type="button" (click)="abrirAgregarServicio()" matTooltip="Agregar servicio" aria-label="Agregar servicio"><mat-icon>add</mat-icon><span>Servicio</span></button>
+      <button mat-stroked-button color="primary" class="btn-promos" type="button" (click)="abrirSelectorPromociones()"><mat-icon>redeem</mat-icon><span>Promos</span></button>
+      <button mat-stroked-button color="primary" class="btn-envases" type="button" *ngIf="envasesAccesoRapidoVisible" (click)="abrirAccesoRapidoEnvases()" matTooltip="Operaciones manuales de envases" aria-label="Envases"><mat-icon>recycling</mat-icon><span>Envases</span></button>
     </div>
   </section>
 
@@ -251,15 +259,11 @@
     <!-- HEADER TABLA -->
 
     <div class="tabla-header">
-      <div>
-        <div class="tabla-title">
-          <mat-icon> shopping_basket </mat-icon>
-
-          <h2>Productos de la Venta</h2>
-        </div>
-
-        <small> {{ products.length }} producto(s) </small>
+      <div class="tabla-title">
+        <mat-icon> shopping_basket </mat-icon>
+        <h2>Detalle de la Venta</h2>
       </div>
+      <small>{{ products.length + envasesGarantiasRapidas.length }} línea(s)</small>
     </div>
 
     <!-- CONTENEDOR -->
@@ -269,7 +273,7 @@
            ESTADO VACÍO
            ======================================================== -->
 
-      <div class="empty-sale" *ngIf="products.length === 0">
+      <div class="empty-sale" *ngIf="products.length === 0 && envasesGarantiasRapidas.length === 0">
         <div class="empty-icon">
           <mat-icon> point_of_sale </mat-icon>
         </div>
@@ -308,7 +312,7 @@
            TABLA DE PRODUCTOS
            ======================================================== -->
 
-      <table class="tabla-ventas" *ngIf="products.length > 0">
+      <table class="tabla-ventas ip-table" *ngIf="products.length > 0 || envasesGarantiasRapidas.length > 0">
         <thead>
           <tr>
             <th width="120">Código</th>
@@ -321,7 +325,7 @@
 
             <th width="90">Stock</th>
 
-            <th width="80">IVA</th>
+            <th width="80" *ngIf="mostrarTratamientoFiscalLinea">IVA</th>
 
             <th width="150">Total</th>
 
@@ -330,11 +334,11 @@
         </thead>
 
         <tbody>
-          <tr class="sale-row" *ngFor="let product of products">
+          <tr class="sale-row" [class.service-row]="product.tipoLinea === 'SERVICIO'" *ngFor="let product of products; let i = index">
             <!-- CÓDIGO -->
 
             <td>
-              {{ product.barCode || "N/A" }}
+              {{ product.tipoLinea === 'SERVICIO' ? '—' : (product.barCode || "N/A") }}
             </td>
 
             <!-- PRODUCTO -->
@@ -343,7 +347,20 @@
               <div class="product-name">
                 {{ product.name }}
               </div>
+              <span class="line-discount-action">
+                <small class="line-type" [class.service]="product.tipoLinea === 'SERVICIO'" [class.product]="product.tipoLinea !== 'SERVICIO'" [class.combo]="product.compositePromotionRequestId">{{ product.compositePromotionRequestId ? 'COMBO' : (product.tipoLinea === 'SERVICIO' ? 'SERVICIO' : 'PRODUCTO') }}</small>
+                <button *ngIf="puedeAutorizarDescuentos" mat-icon-button type="button" (click)="abrirDescuento(product)" aria-label="Descuento de línea"><mat-icon>sell</mat-icon></button>
+              </span>
+              <small class="line-discount-snapshot" *ngIf="descuentoLineaActiva(product) as descuentoLinea">
+                {{ descuentoLinea.type === 'PORCENTAJE' ? descuentoLinea.value + '%' : (descuentoLinea.value | currency:'ARS') }}
+                <ng-container *ngIf="cotizacionLinea(i) as detalleCotizado"> · -{{ detalleCotizado.descuento | currency:'ARS' }} · {{ detalleCotizado.importeOriginal | currency:'ARS' }} → {{ detalleCotizado.importeFinal | currency:'ARS' }}</ng-container>
+              </small>
+              <small class="line-promotion-snapshot" *ngIf="promocionCotizada(product, i) as promocion">
+                PROMOCIÓN {{ product.promotionDiscountType === 'PORCENTAJE' ? product.promotionDiscountValue + '%' : 'precio final' }}
+                · -{{ importeDescuentoLinea(product, i) | currency:'ARS' }}
+              </small>
               <small class="product-detail" *ngIf="product.variantLabel || product.advancedSale"><ng-container *ngIf="product.variantLabel">{{ product.variantLabel }}</ng-container><ng-container *ngIf="product.variantLabel && product.advancedSale"> · </ng-container><ng-container *ngIf="product.advancedSale">{{ product.displayQuantity }}</ng-container></small>
+              <small class="product-detail combo-detail" *ngIf="product.compositePromotionRequestId">Promoción compuesta · {{ product.compositePromotionAvailability }} disponibles</small>
             </td>
 
             <!-- PRECIO -->
@@ -357,7 +374,7 @@
             <!-- CANTIDAD -->
 
             <td>
-              <div class="cantidad-control">
+              <div class="cantidad-control" *ngIf="product.tipoLinea !== 'SERVICIO'; else cantidadServicio">
                 <button
                   mat-mini-fab
                   color="primary"
@@ -380,12 +397,13 @@
                   <mat-icon> add </mat-icon>
                 </button>
               </div>
+              <ng-template #cantidadServicio><span>1</span></ng-template>
             </td>
 
             <!-- STOCK -->
 
             <td>
-              <span
+              <span *ngIf="product.tipoLinea !== 'SERVICIO'; else sinStock"
                 [ngClass]="{
                   'stock-ok':
                     remainingStock(product) >
@@ -404,17 +422,19 @@
               >
                 {{ remainingStock(product) | number: '1.0-6' }}
               </span>
+              <ng-template #sinStock>—</ng-template>
             </td>
 
             <!-- IVA -->
 
-            <td>{{ product.iva }} %</td>
+            <td *ngIf="mostrarTratamientoFiscalLinea" [attr.title]="esFacturaB && product.tipoIva !== 'IVA_0' ? 'IVA contenido en el precio final' : null">{{ etiquetaTratamientoFiscalLinea(product) }}</td>
 
             <!-- TOTAL -->
 
             <td class="precio-total">
-              <span class="line-total">
-                {{ lineSubtotal(product) | currency: "ARS" }}
+              <span class="line-total" [class.promoted]="promocionCotizada(product, i)">
+                <span *ngIf="promocionCotizada(product, i)" class="line-original">{{ lineSubtotal(product) | currency: "ARS" }}</span>
+                {{ importeFinalLinea(product, i) | currency: "ARS" }}
               </span>
             </td>
 
@@ -430,6 +450,28 @@
                 <mat-icon> delete </mat-icon>
               </button>
             </td>
+          </tr>
+          <tr class="sale-row envase-garantia-row" *ngFor="let garantia of envasesGarantiasRapidas; let gi = index">
+            <td><mat-icon>inventory_2</mat-icon></td>
+            <td class="nombre"><div class="product-name">{{ garantia.typeName || 'Envase retornable' }}</div><small class="line-type guarantee">GARANTÍA REINTEGRABLE</small></td>
+            <td><span class="price">{{ garantia.unitAmount | currency:'ARS' }}</span></td>
+            <td><div class="cantidad-control"><button mat-mini-fab color="primary" type="button" (click)="editarGarantiaEnvase(gi)" aria-label="Editar cantidad"><mat-icon>remove</mat-icon></button><span>{{ garantia.quantity }}</span><button mat-mini-fab color="primary" type="button" (click)="editarGarantiaEnvase(gi)" aria-label="Editar cantidad"><mat-icon>add</mat-icon></button></div></td>
+            <td>—</td><td class="precio-total"><span class="line-total">{{ (garantia.quantity * garantia.unitAmount) | currency:'ARS' }}</span></td>
+            <td><button mat-mini-fab color="warn" type="button" (click)="eliminarGarantiaEnvase(gi)" aria-label="Eliminar garantía"><mat-icon>delete</mat-icon></button></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <table class="tabla-ventas ip-table envases-garantias-table" *ngIf="false">
+        <thead><tr><th>Tipo</th><th>Detalle</th><th>Precio</th><th>Cantidad</th><th>Total</th><th>Acción</th></tr></thead>
+        <tbody>
+          <tr class="sale-row envase-garantia-row" *ngFor="let garantia of envasesGarantiasRapidas; let gi = index">
+            <td><mat-icon>inventory_2</mat-icon></td>
+            <td class="nombre"><div class="product-name">{{ garantia.typeName || 'Envase retornable' }}</div><small class="line-type guarantee">GARANTÍA REINTEGRABLE</small></td>
+            <td>{{ garantia.unitAmount | currency:'ARS' }}</td>
+            <td><div class="cantidad-control"><button mat-mini-fab color="primary" type="button" (click)="editarGarantiaEnvase(gi)" aria-label="Editar cantidad"><mat-icon>edit</mat-icon></button><span>{{ garantia.quantity }}</span></div></td>
+            <td class="precio-total"><span class="line-total">{{ (garantia.quantity * garantia.unitAmount) | currency:'ARS' }}</span></td>
+            <td><button mat-mini-fab color="warn" type="button" (click)="eliminarGarantiaEnvase(gi)" aria-label="Eliminar garantía"><mat-icon>delete</mat-icon></button></td>
           </tr>
         </tbody>
       </table>
@@ -499,7 +541,7 @@
 
           <h3>Consumidor Final</h3>
 
-          <p>Cargando cliente por defecto...</p>
+          <p>{{ clientePredeterminadoError ? 'No se pudo cargar Consumidor Final. Seleccioná un cliente.' : 'Cargando cliente por defecto...' }}</p>
         </div>
       </ng-template>
     </section>
@@ -516,6 +558,8 @@
           <h2>Resumen de la Venta</h2>
         </div>
       </div>
+
+      <div class="resumen-detalle">
 
       <!-- PRODUCTOS -->
 
@@ -536,13 +580,56 @@
           {{ getTotalPrice() | currency: "ARS" }}
         </strong>
       </div>
+      <div class="resumen-item envases-garantia-resumen" *ngIf="totalGarantiasEnvases() > 0"><span>Garantías de envases</span><strong>{{ totalGarantiasEnvases() | currency:'ARS' }}</strong></div>
 
-      <!-- IVA -->
+      <div class="resumen-item" *ngIf="descuentoCotizado() > 0">
+        <span> Descuentos </span>
+        <strong>{{ descuentoCotizado() | currency:'ARS' }}</strong>
+      </div>
+      <div class="discount-breakdown" *ngIf="cotizacionDescuentosConsistente() && descuento">
+        <div class="discount-breakdown-item">
+          <span>Bonificación global · {{ descuento.type === 'PORCENTAJE' ? descuento.value + '%' : (descuento.value | currency:'ARS') }}</span>
+          <strong>-{{ descuentoCotizado() | currency:'ARS' }}</strong>
+          <button mat-icon-button type="button" (click)="quitarDescuento()" aria-label="Quitar descuento global"><mat-icon>close</mat-icon></button>
+        </div>
+      </div>
+      <div class="discount-breakdown" *ngIf="cotizacionDescuentosConsistente() && !descuento">
+        <ng-container *ngFor="let product of products; let i = index">
+          <div class="discount-breakdown-item" *ngIf="descuentoLineaActiva(product) as descuentoLinea">
+            <span>{{ product.name }} · {{ descuentoLinea.type === 'PORCENTAJE' ? descuentoLinea.value + '%' : (descuentoLinea.value | currency:'ARS') }}</span>
+            <strong>-{{ importeDescuentoLinea(product, i) | currency:'ARS' }}</strong>
+            <button mat-icon-button type="button" (click)="quitarDescuento(product)" [attr.aria-label]="'Quitar descuento de ' + product.name"><mat-icon>close</mat-icon></button>
+          </div>
+        </ng-container>
+      </div>
+      <div class="discount-breakdown" *ngIf="cotizacionDescuentosConsistente() && !descuento && !descuentosLinea.size">
+        <ng-container *ngFor="let product of products; let i = index">
+          <div class="discount-breakdown-item" *ngIf="promocionCotizada(product, i)">
+            <span>{{ product.name }} · Promoción {{ product.promotionDiscountType === 'PORCENTAJE' ? product.promotionDiscountValue + '%' : 'precio final' }}</span>
+            <strong>-{{ importeDescuentoLinea(product, i) | currency:'ARS' }}</strong>
+          </div>
+        </ng-container>
+      </div>
+      <div class="discount-breakdown" *ngIf="cotizacionDescuentosConsistente() && ahorroPromocionalCotizado() > 0">
+        <div class="discount-breakdown-item"><span>Ahorro por promociones</span><strong>-{{ ahorroPromocionalCotizado() | currency:'ARS' }}</strong></div>
+      </div>
 
-      <div class="resumen-item">
-        <span> IVA </span>
+      <section class="desglose-fiscal" *ngIf="mostrarDesgloseFiscal">
+        <h3>{{ esFacturaB ? 'Desglose fiscal informativo' : 'Desglose fiscal' }}</h3>
+        <ng-container *ngFor="let linea of desgloseFiscalCotizado">
+          <div class="resumen-item">
+            <span>Neto gravado {{ etiquetaFiscal(linea.tipoIva, linea.porcentajeIva) }}</span>
+            <strong>{{ linea.netoGravado | currency:'ARS' }}</strong>
+          </div>
+          <div class="resumen-item">
+            <span>{{ esFacturaB ? 'IVA contenido' : 'IVA' }} {{ etiquetaFiscal(linea.tipoIva, linea.porcentajeIva) }}</span>
+            <strong>{{ linea.importeIva | currency:'ARS' }}</strong>
+          </div>
+        </ng-container>
+        <div class="resumen-item" *ngIf="(cotizacion?.importeExento ?? 0) > 0"><span>Importe exento</span><strong>{{ cotizacion?.importeExento | currency:'ARS' }}</strong></div>
+        <div class="resumen-item" *ngIf="(cotizacion?.importeNoGravado ?? 0) > 0"><span>Importe no gravado</span><strong>{{ cotizacion?.importeNoGravado | currency:'ARS' }}</strong></div>
+      </section>
 
-        <strong> Incluido </strong>
       </div>
 
       <hr />
@@ -553,7 +640,7 @@
         <span> TOTAL </span>
 
         <h1>
-          {{ getTotalPrice() | currency: "ARS" }}
+          {{ totalCotizado() | currency: "ARS" }}
         </h1>
       </div>
 
@@ -565,8 +652,8 @@
           color="primary"
           class="btn-cobrar"
           type="button"
-          [disabled]="products.length === 0 || cobroBloqueadoPorCaja"
-          [attr.title]="cobroBloqueadoPorCaja ? 'Abrí la caja para cobrar la venta' : null"
+          [disabled]="(products.length === 0 && envasesGarantiasRapidas.length === 0) || cobroBloqueadoPorCaja || cotizandoDescuento || !cotizacionDescuentosConsistente()"
+          [attr.title]="motivoCobroBloqueado"
           (click)="newSale()"
         >
           <mat-icon>

@@ -42,7 +42,9 @@
           #buscadorProducto
           type="search"
           placeholder="Nombre o código de barras"
-          (input)="onSearchChange(buscadorProducto.value)"
+          [ngModel]="searchValue"
+          (ngModelChange)="onSearchChange($event)"
+          (keyup.enter)="onSearchEnter($event)"
         />
       </mat-form-field>
 
@@ -52,6 +54,10 @@
       </button>
 
       <mat-menu #menu="matMenu">
+        <button mat-menu-item type="button" (click)="exportProducts()" [disabled]="exporting">
+          <mat-icon>{{ exporting ? 'hourglass_top' : 'download' }}</mat-icon>
+          {{ exporting ? 'Exportando…' : 'Exportar productos a Excel' }}
+        </button>
         <button mat-menu-item type="button" (click)="importProviderProducts()">
           <mat-icon>drive_folder_upload</mat-icon>
           Importar productos de proveedor
@@ -109,9 +115,17 @@
         <ng-container matColumnDef="salePrice">
           <th mat-header-cell *matHeaderCellDef>Precio de venta</th>
           <td mat-cell *matCellDef="let element">
-            <strong class="precio">{{
-              element.salePrice | currency: "ARS" : "symbol" : "1.2-2"
-            }}</strong>
+            <div class="precio-promocion">
+              <strong class="precio">{{ element.salePrice | currency: "ARS" : "symbol" : "1.2-2" }}</strong>
+              <ng-container *ngIf="promocionVigente(element)">
+                <span class="promo-badge" *ngIf="element.promotionScope === 'PRODUCTO_COMPLETO'">PROMO {{ element.promotionDiscountValue }}%</span>
+                <span class="promo-badge specific" *ngIf="element.promotionScope === 'PRESENTACION_ESPECIFICA'">PROMO EN PRESENTACIÓN</span>
+                <strong class="precio-promocional" *ngIf="precioPromocionalInformativo(element) as precioPromo">{{ precioPromo | currency: "ARS" : "symbol" : "1.2-2" }}</strong>
+                <small class="promo-detail" *ngIf="element.promotionCashOnly">Sólo efectivo</small>
+                <small class="promo-detail" *ngIf="vencimientoPromocion(element) as vencimiento">Vence {{ vencimiento }}</small>
+              </ng-container>
+              <small class="promo-programada" *ngIf="promocionProgramada(element)">Promo programada</small>
+            </div>
           </td>
         </ng-container>
 
@@ -138,6 +152,12 @@
           </th>
           <td mat-cell *matCellDef="let element">
             <div class="acciones-fila">
+              @if (envases.activo() && envases.admin) {
+                <button mat-icon-button type="button" class="accion-editar" matTooltip="Configurar envases retornables"
+                  [attr.aria-label]="'Configurar envases de ' + element.name" (click)="configurarEnvases(element)">
+                  <mat-icon>recycling</mat-icon>
+                </button>
+              }
               <button
                 mat-icon-button
                 type="button"

@@ -19,6 +19,8 @@ export interface ProductPresentation {
   name: string;
   unit: UnitOfMeasure;
   conversionFactor: number;
+  /** Cantidad real que descuenta una presentación, expresada en la unidad base del producto. */
+  baseQuantityPerPresentation: number;
   saleEnabled: boolean;
   purchaseEnabled: boolean;
   defaultSale: boolean;
@@ -73,6 +75,7 @@ export interface ProductSaleConfiguration {
   productName: string;
   unit: UnitOfMeasure | null;
   allowedUnits: UnitOfMeasure[];
+  baseUnitChangeAllowed: boolean;
   /** @deprecated Compatibility only. */
   stock: number;
   availableStock: number;

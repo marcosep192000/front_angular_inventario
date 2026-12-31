@@ -19,7 +19,8 @@ describe('listado: busqueda backend permisiva', () => {
   beforeEach(() => {
     c = Object.create(ListProductComponent.prototype);
     c.pageSize = 10; c.pageIndex = 0; c.totalElements = 0;
-    c.searchTerm = ''; c.filterValue = ''; c.searchSubject = new Subject<string>();
+    c.searchValue = ''; c.searchTerm = ''; c.filterValue = '';
+    c.searchRevision = 0; c.loadRevision = 0; c.searchSubject = new Subject<any>();
     c.dataSource = { data: [] };
     c.productService = jasmine.createSpyObj('products', ['getProducts']);
     c.productService.getProducts.and.returnValue(of({ content: [original], totalElements: 1 }));
@@ -64,4 +65,54 @@ describe('listado: busqueda backend permisiva', () => {
     c.onSearchChange('coca zero'); tick(400);
     expect(c.dataSource.data[0].name).toBe('Coca Cola "Zero" 1,5L');
   }));
+
+  it('procesa un escaneo, limpia sólo el valor visible y conserva el resultado aplicado', () => {
+    const preventDefault = jasmine.createSpy('preventDefault');
+    c.searchValue = '0101';
+
+    c.onSearchEnter({ preventDefault } as any);
+
+    expect(preventDefault).toHaveBeenCalled();
+    expect(c.productService.getProducts).toHaveBeenCalledWith(0, 10, '0101');
+    expect(c.searchValue).toBe('');
+    expect(c.filterValue).toBe('');
+    expect(c.searchTerm).toBe('0101');
+    expect(c.dataSource.data).toEqual([original]);
+  });
+
+  it('devuelve el foco al buscador después de cada escaneo', fakeAsync(() => {
+    const focus = jasmine.createSpy('focus');
+    c.buscadorProducto = { nativeElement: { focus } };
+    c.searchValue = '0101';
+
+    c.onSearchEnter({ preventDefault() {} } as any);
+    tick();
+
+    expect(focus).toHaveBeenCalledTimes(1);
+  }));
+
+  it('advierte un código inexistente sin restaurar el listado completo', () => {
+    c.toastr = jasmine.createSpyObj('toastr', ['warning', 'error']);
+    c.productService.getProducts.and.returnValue(of({ content: [], totalElements: 0 }));
+    c.searchValue = '999999';
+
+    c.onSearchEnter({ preventDefault() {} } as any);
+
+    expect(c.dataSource.data).toEqual([]);
+    expect(c.searchTerm).toBe('999999');
+    expect(c.toastr.warning).toHaveBeenCalledWith('No se encontró un producto para el código 999999.');
+  });
+
+  it('no permite que una respuesta de escaneo anterior reemplace la última', () => {
+    const oldResponse = new Subject<any>(); const newResponse = new Subject<any>();
+    c.productService.getProducts.and.returnValues(oldResponse, newResponse);
+    c.searchValue = '0101'; c.onSearchEnter({ preventDefault() {} } as any);
+    c.searchValue = '0202'; c.onSearchEnter({ preventDefault() {} } as any);
+
+    newResponse.next({ content: [original], totalElements: 1 });
+    oldResponse.next({ content: [{ name: 'Obsoleto' }], totalElements: 1 });
+
+    expect(c.dataSource.data).toEqual([original]);
+    expect(c.searchTerm).toBe('0202');
+  });
 });

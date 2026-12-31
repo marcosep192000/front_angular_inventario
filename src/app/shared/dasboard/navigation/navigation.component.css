@@ -146,6 +146,9 @@
     background:transparent;
     cursor:pointer;
 }
+.barra__logout .logout-button{color:#b42335;display:inline-flex;align-items:center;justify-content:center}
+.barra__logout .logout-button mat-icon{font-size:23px;width:23px;height:23px}
+.tema-oscuro .barra__logout .logout-button{color:#f07b87}
 
 .barra__logout{
     margin-left:12px;

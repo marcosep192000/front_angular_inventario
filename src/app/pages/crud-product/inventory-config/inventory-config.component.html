@@ -40,7 +40,7 @@
           <div class="field-grid">
             <mat-form-field appearance="outline"
               ><mat-label>Unidad base</mat-label
-              ><mat-select [(ngModel)]="base.unitId"
+              ><mat-select [(ngModel)]="base.unitId" [disabled]="config?.baseUnitChangeAllowed === false"
                 ><mat-option *ngFor="let unit of units" [value]="unit.id"
                   >{{ unit.name }} · {{ unit.symbol }}</mat-option
                 ></mat-select
@@ -48,6 +48,7 @@
                 >La unidad real en la que se descuenta el stock</mat-hint
               ></mat-form-field
             >
+            <p class="field-note" *ngIf="config?.baseUnitChangeAllowed === false">La unidad base no puede cambiarse porque el producto ya posee stock, presentaciones o movimientos históricos.</p>
             <mat-form-field appearance="outline"
               ><mat-label>Stock disponible</mat-label
               ><input
@@ -182,7 +183,7 @@
                 ></mat-select
               ></mat-form-field
             ><mat-form-field appearance="outline"
-              ><mat-label>Contenido en unidad base</mat-label
+              ><mat-label>Contenido de la presentación</mat-label
               ><input
                 matInput
                 type="number"
@@ -190,7 +191,7 @@
                 min="0.001"
                 [(ngModel)]="presentation.conversionFactor"
               /><mat-hint
-                >Ejemplo: Pack x6 = 6 unidades</mat-hint
+                >Ejemplo: botella = 500 ml; pack o bulto CUSTOM = cantidad en la unidad base</mat-hint
               ></mat-form-field
             ><mat-form-field appearance="outline"
               ><mat-label>Precio de venta opcional</mat-label
@@ -330,20 +331,20 @@
           <div class="primary-action"><button mat-stroked-button color="primary" [disabled]="saving" (click)="generateBulkVariants()"><mat-icon>add</mat-icon>Generar combinaciones</button></div>
           <div class="bulk-preview" *ngIf="bulkVisible">
             <p *ngIf="!bulkDrafts.length">No hay combinaciones nuevas para guardar.</p>
-            <div class="variants-table-wrap" *ngIf="bulkDrafts.length"><table class="variants-table"><thead><tr><th>Combinación</th><th>SKU</th><th>Barcode</th><th>Stock</th><th>Precio venta</th><th>Precio compra</th><th>Error</th></tr></thead><tbody><tr *ngFor="let draft of bulkDrafts" [class.bulk-error]="draft.error"><td>{{ attributesLabel(draft.attributes) }}</td><td><input [(ngModel)]="draft.sku" /></td><td><input [(ngModel)]="draft.barcode" /></td><td><input type="number" step="any" min="0" [(ngModel)]="draft.stock" /></td><td><input type="number" step=".01" min="0" [(ngModel)]="draft.salePrice" /></td><td><input type="number" step=".01" min="0" [(ngModel)]="draft.purchasePrice" /></td><td>{{ draft.error || '—' }}</td></tr></tbody></table></div>
+            <div class="variants-table-wrap" *ngIf="bulkDrafts.length"><table class="ip-table variants-table"><thead><tr><th>Combinación</th><th>SKU</th><th>Barcode</th><th>Stock</th><th>Precio venta</th><th>Precio compra</th><th>Error</th></tr></thead><tbody><tr *ngFor="let draft of bulkDrafts" [class.bulk-error]="draft.error"><td>{{ attributesLabel(draft.attributes) }}</td><td><input [(ngModel)]="draft.sku" /></td><td><input [(ngModel)]="draft.barcode" /></td><td><input type="number" step="any" min="0" [(ngModel)]="draft.stock" /></td><td><input type="number" step=".01" min="0" [(ngModel)]="draft.salePrice" /></td><td><input type="number" step=".01" min="0" [(ngModel)]="draft.purchasePrice" /></td><td>{{ draft.error || '—' }}</td></tr></tbody></table></div>
             <div class="primary-action" *ngIf="bulkDrafts.length"><button mat-raised-button color="primary" [disabled]="saving" (click)="saveBulkVariants()">Guardar variantes</button></div>
           </div>
         </section>
         <section class="variants-table-card" *ngIf="config?.variants?.length">
           <h3>3. Variantes del producto</h3>
-          <div class="variants-table-wrap"><table class="variants-table product-variants-table">
+          <div class="variants-table-wrap ip-table-scroll"><table class="variants-table product-variants-table ip-table">
             <colgroup><col class="combination-column" /><col class="sku-column" /><col class="barcode-column" /><col class="stock-column" /><col class="sale-price-column" /><col class="purchase-price-column" /><col class="status-column" /><col class="actions-column" /></colgroup>
             <thead><tr><th>CombinaciÃ³n</th><th>SKU</th><th>Barcode</th><th>Stock</th><th>Precio venta</th><th>Precio compra</th><th>Estado</th><th>Acciones</th></tr></thead>
             <tbody><ng-container *ngFor="let v of config?.variants">
               <tr [class.editing]="editingVariantId === v.id">
                 <td>{{ attributesLabel(v.attributes) }}</td><td>{{ v.sku }}</td><td>{{ v.barcode || '—' }}</td><td>{{ v.stock }}</td>
                 <td>{{ v.salePrice == null ? 'Precio del producto' : (v.salePrice | currency: 'ARS') }}</td><td>{{ v.purchasePrice == null ? '—' : (v.purchasePrice | currency: 'ARS') }}</td>
-                <td><span class="variant-status" [class.inactive]="!v.active">{{ v.active ? 'Activa' : 'Inactiva' }}</span></td>
+                <td><span class="variant-status ip-table-status" [class.inactive]="!v.active">{{ v.active ? 'Activa' : 'Inactiva' }}</span></td>
                 <td class="variant-actions"><button mat-icon-button color="primary" matTooltip="Editar" aria-label="Editar variante" (click)="editVariant(v)"><mat-icon>edit</mat-icon></button><button *ngIf="v.active" mat-icon-button color="warn" matTooltip="Desactivar" aria-label="Desactivar variante" (click)="deleteVariant(v.id)"><mat-icon>block</mat-icon></button><button *ngIf="!v.active" mat-icon-button color="primary" matTooltip="Reactivar" aria-label="Reactivar variante" (click)="reactivateVariant(v)"><mat-icon>restart_alt</mat-icon></button></td>
               </tr>
               <tr class="variant-edit-row" *ngIf="editingVariantId === v.id"><td colspan="8"><div class="variant-edit-form">

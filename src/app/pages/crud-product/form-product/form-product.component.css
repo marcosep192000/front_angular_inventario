@@ -17,7 +17,7 @@ form {
   gap: 12px;
   padding: 15px 22px;
   color: #fff;
-  background: linear-gradient(135deg, #472486, #7852bb);
+  background: linear-gradient(135deg, #39216d, #7955bb);
 }
 .title-copy {
   display: flex;
@@ -473,3 +473,12 @@ mat-dialog-actions button {
     flex-direction: column;
   }
 }
+
+.promotion-extension { border: 1px solid #ddd0f2; border-radius: 12px; padding: 14px; margin-top: 14px; background: #fcfaff; }
+.promotion-extension__heading { display:flex; align-items:center; gap:10px; color:#55208b; }
+.promotion-extension__heading span { flex:1; min-width:0; display:grid; gap:2px; }
+.promotion-extension__heading small { color:#6b6472; }
+.promotion-extension__fields { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-top:12px; align-items:center; }
+.promotion-extension__description { grid-column:span 2; }
+.promotion-extension__summary { margin:10px 0 0; color:#55208b; font-size:.9rem; }
+@media (max-width: 760px) { .promotion-extension__heading { flex-wrap:wrap; } .promotion-extension__fields { grid-template-columns:1fr; } .promotion-extension__description { grid-column:auto; } }

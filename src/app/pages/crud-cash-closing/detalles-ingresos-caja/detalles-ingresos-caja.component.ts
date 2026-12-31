@@ -14,6 +14,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatPaginatorModule } from '@angular/material/paginator';
 import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { ToastrModule } from 'ngx-toastr';
 import { catchError, forkJoin, map, of } from 'rxjs';
 import { CajaService } from '../../../services/caja.service';
@@ -21,6 +22,16 @@ import { detalleCajaTipoContado } from '../../../interfaces/detalleCajaTipoConta
 import { SaleCommon } from '../../../interfaces/sale-common';
 import { TicketService } from '../../../services/ticket.service';
 import { DetallesIngresosCajaPorFacturaComponent } from './../detalles-ingresos-caja-por-factura/detalles-ingresos-caja-por-factura.component';
+
+interface MovimientoEgresoVisible {
+  origen: 'CAJA';
+  fecha: string;
+  concepto: string;
+  origenDetalle: string;
+  importe: number;
+  detalle: string;
+  movimientoCaja?: detalleCajaTipoContado;
+}
 
 @Component({
   selector: 'app-detalles-ingresos-caja',
@@ -37,6 +48,7 @@ import { DetallesIngresosCajaPorFacturaComponent } from './../detalles-ingresos-
     MatPaginatorModule,
     MatTableModule,
     MatTooltipModule,
+    MatProgressSpinnerModule,
     ToastrModule
   ],
   templateUrl: './detalles-ingresos-caja.component.html',
@@ -52,6 +64,10 @@ totalCheque = 0;
   totalMercadoPago = 0;
   totalCtaCte = 0;
   totalGeneral = 0;
+  cajaCargando = true;
+  cajaError = false;
+  bancosCargando = false;
+  bancosError = false;
 
   constructor(
     @Inject(MAT_DIALOG_DATA) public data: any,
@@ -63,7 +79,7 @@ totalCheque = 0;
 
   ngOnInit(): void {
 
-    this.cajaService.getDetalleCajaContado().subscribe({
+    this.cajaService.getDetalleCajaContado(this.data?.puntoCajaId).subscribe({
 
       next: (resp) => {
 
@@ -71,10 +87,15 @@ totalCheque = 0;
         this.movimientos = movimientosTipo.filter(movimiento => !this.esVenta(movimiento));
 
         this.calcularTotales();
+        this.cajaCargando = false;
 
       },
 
-      error: err => console.error(err)
+      error: err => {
+        this.cajaCargando = false;
+        this.cajaError = true;
+        console.error(err);
+      }
 
     });
 
@@ -84,6 +105,54 @@ totalCheque = 0;
     const categoria = String(movimiento.categoriaMovimiento || '').toUpperCase();
     const comprobante = String(movimiento.numeroComprobante || '').toUpperCase();
     return categoria === 'VENTA' || /^(FACTURA|FC[-\s]?|FA[-\s]?)/.test(comprobante);
+  }
+
+  get movimientosEgresosVisibles(): MovimientoEgresoVisible[] {
+    const movimientosCaja = this.movimientos.map(movimiento => ({
+      origen: 'CAJA' as const,
+      fecha: String(movimiento.fechaHora || ''),
+      concepto: String(movimiento.numeroComprobante || movimiento.descripcion || 'Movimiento de Caja'),
+      origenDetalle: 'Caja',
+      importe: Number(movimiento.monto || 0),
+      detalle: [movimiento.categoriaMovimiento, movimiento.medioPago].filter(Boolean).join(' · ') || 'Movimiento de Caja',
+      movimientoCaja: movimiento,
+    }));
+
+    return movimientosCaja
+      .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+  }
+
+  get totalChequeInformativo(): number {
+    return this.totalCheque;
+  }
+
+  get totalGeneralEgresosInformativo(): number {
+    return this.totalGeneral;
+  }
+
+  get consultasEgresosCompletas(): boolean {
+    return !this.cajaCargando && !this.cajaError;
+  }
+
+  trackByMovimientoEgreso(_index: number, item: MovimientoEgresoVisible): string {
+    return `CAJA-${item.movimientoCaja?.id}`;
+  }
+
+  private esNumeroTicket(value: unknown): boolean {
+    return /^(FA|FB|FC|NCA|NCB|NCC|NDA|NDB|NDC)\b/i.test(String(value || '').trim());
+  }
+
+  referenciaChequeVerificable(movimiento: detalleCajaTipoContado): string | null {
+    if (String(movimiento.medioPago || '').toUpperCase() !== 'CHEQUE') {
+      return null;
+    }
+    const referencia = String(movimiento.observacion || movimiento.descripcion || '').trim();
+    const coincidencia = /^Cobro de cheque\s+(.+?)\s+-\s+Factura\s+.+$/i.exec(referencia);
+    return coincidencia?.[1]?.trim() || null;
+  }
+
+  esChequeHistorico(movimiento: detalleCajaTipoContado): boolean {
+    return String(movimiento.medioPago || '').toUpperCase() === 'CHEQUE';
   }
 
   private cargarVentas(movimientos: detalleCajaTipoContado[]): void {
@@ -97,8 +166,8 @@ totalCheque = 0;
     });
 
     const solicitudes = [...agrupadas.values()].map(venta => {
-      const numero = venta.movimiento.numeroComprobante;
-      if (!numero) return of({ ...venta });
+      const numero = (venta.movimiento as any).referenciaPago || venta.movimiento.numeroComprobante;
+      if (!this.esNumeroTicket(numero)) return of({ ...venta });
       return this.ticketService.getByNumero(numero).pipe(
         map(ticket => ({ ...venta, ticket })),
         catchError(() => of({ ...venta }))

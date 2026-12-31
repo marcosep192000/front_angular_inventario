@@ -21,6 +21,10 @@ export interface FacturasProveedor {
   montoTotal: number;
 
   montoTotalDecimal?: number;
+  pagosAplicados?: number;
+  creditoAplicado?: number;
+  deudaNetaPendiente?: number;
+  estadoCancelacion?: string;
 
   subtotalNeto?: number;
 
@@ -33,6 +37,12 @@ export interface FacturasProveedor {
   redondeo?: number;
 
   observacionRedondeo?: string | null;
+
+  ajusteManualConfirmado?: boolean | null;
+
+  ajusteManualUsuarioId?: number | null;
+
+  ajusteManualClasificacion?: 'REDONDEO_MENOR' | 'MODERADA' | 'IMPORTANTE' | null;
 
   pagoList: any[];
 

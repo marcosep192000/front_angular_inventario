@@ -7,6 +7,7 @@ import {
   ViewChild
 } from '@angular/core';
 
+import { MatButtonModule } from '@angular/material/button';
 import { CommonModule } from '@angular/common';
 
 import {
@@ -48,6 +49,7 @@ import {
   ImpuestoFacturaProveedor
 } from './impuestos-factura/impuestos-factura.component';
 import { supplierInvoiceErrorMessage } from './supplier-invoice-loading.utils';
+import { moneyCentsToApi, subtractMoneyCents, sumMoneyCents, toMoneyCents } from '../../../shared/utils/money';
 import { AdministracionService } from '../../../services/administracion.service';
 import { TokenService } from '../../../services/token.service';
 
@@ -59,7 +61,7 @@ import { TokenService } from '../../../services/token.service';
 
   imports: [
 
-    CommonModule,
+    CommonModule, MatButtonModule,
 
     FormFacturaDatosProveedorComponent,
 
@@ -95,7 +97,27 @@ export class RegistrarFacturaProveedorComponent
   get mostrarBorradorProveedor(): boolean { return this.draftPending && !!this.draftKey; }
 
   @HostListener('input') @HostListener('change') onDraftInput(): void { if (this.draftSuppressed || this.draftRestoring) return; this.userEditedDraft = true; this.draftDiscarded = false; this.scheduleDraft(); }
-  @HostListener('window:beforeunload') beforeUnload(): void { this.saveDraft(); }
+  private get pendiente(): boolean {
+    if (this.draftPending || this.draftSuppressed || this.draftRestoring || this.draftDiscarded) return false;
+    const cabecera = this.datosProveedorComponent?.formInvoice;
+    return !!(this.guardando || this.productos.length || this.impuestos.length || cabecera?.dirty ||
+      this.userEditedDraft && this.esBorradorSignificativo({
+        header: cabecera?.getRawValue(), code: this.datosDetallesProveedorComponent?.code,
+        nuevoTipo: this.impuestosComponent?.nuevoTipo, nuevoImporte: this.impuestosComponent?.nuevoImporte
+      }));
+  }
+
+  confirmarSalida(): boolean {
+    if (!this.pendiente) return true;
+    this.saveDraft();
+    return window.confirm('La factura de proveedor todavía no está registrada. ¿Querés salir de la carga?');
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  beforeUnload(event: BeforeUnloadEvent): void {
+    this.saveDraft();
+    if (this.pendiente) { event.preventDefault(); event.returnValue = true; }
+  }
   ngOnDestroy(): void { this.saveDraft(); }
   private scheduleDraft(): void {
     if (this.draftPending || this.draftLoading || this.draftRestoring || this.draftSuppressed) return;
@@ -106,17 +128,47 @@ export class RegistrarFacturaProveedorComponent
     const header = this.datosProveedorComponent?.formInvoice;
     const detail = this.datosDetallesProveedorComponent; const taxes = this.impuestosComponent;
     if (!this.userEditedDraft || this.draftDiscarded || !this.draftKey || this.draftPending || this.draftLoading || this.draftRestoring || this.draftSuppressed || !header || !detail || !taxes) return;
-    const data = { header: header.getRawValue(), products: detail.products, productForm: detail.formProduct?.getRawValue(), product: detail.product, selectedProductSupplier: detail.selectedProductSupplier, inventoryConfig: detail.inventoryConfig, purchasePresentations: detail.purchasePresentations, descuentos: detail.descuentos, nuevoDescuentoPorcentaje: detail.nuevoDescuentoPorcentaje, nuevoDescuentoDescripcion: detail.nuevoDescuentoDescripcion, code: detail.code, searchMode: detail.searchMode, showForm: detail.showForm, taxes: taxes.impuestos, nuevoTipo: taxes.nuevoTipo, nuevoDescripcion: taxes.nuevoDescripcion, nuevoPorcentaje: taxes.nuevoPorcentaje };
+    const data = {
+      header: header.getRawValue(), products: detail.products, code: detail.code, ajusteManualActivo: this.ajusteManualActivo,
+      taxes: taxes.impuestos, nuevoTipo: taxes.nuevoTipo, nuevoDescripcion: taxes.nuevoDescripcion,
+      nuevoPorcentaje: taxes.nuevoPorcentaje, nuevoImporte: taxes.nuevoImporte
+    };
     if (!this.esBorradorSignificativo(data)) { try { localStorage.removeItem(this.draftKey); } catch {} return; }
     try { localStorage.setItem(this.draftKey, JSON.stringify(data)); } catch { this.toast.warning('No se pudo guardar el borrador.'); }
   }
-  private esBorradorSignificativo(data: any): boolean { const h = data?.header || {}; const pf = data?.productForm || {}; const today = new Date().toISOString().slice(0, 10); const dateOnly = (v: any) => v instanceof Date ? v.toISOString().slice(0, 10) : String(v || '').split('T')[0]; const fechaAutomatica = !h.dateOfEntry || dateOnly(h.dateOfEntry) === today; const vencimientoAutomatico = h.tipoDeCuentaEnum === 'CONTADO' && (!h.dueDate || dateOnly(h.dueDate) === today); const formaPagoEditada = !!h.tipoDeCuentaEnum && h.tipoDeCuentaEnum !== 'CONTADO'; return !!String(h.idInvoice || '').trim() || !!h.provider || !!h.montoTotal || formaPagoEditada || (!fechaAutomatica && !!h.dateOfEntry) || (!vencimientoAutomatico && !!h.dueDate) || (Array.isArray(data?.products) && data.products.length > 0) || (Array.isArray(data?.taxes) && data.taxes.length > 0) || !!String(data?.code || '').trim() || Number(pf.quantity) > 0; }
+  private esBorradorSignificativo(data: any): boolean { const h = data?.header || {}; const pf = data?.productForm || {}; const today = new Date().toISOString().slice(0, 10); const dateOnly = (v: any) => v instanceof Date ? v.toISOString().slice(0, 10) : String(v || '').split('T')[0]; const fechaAutomatica = !h.dateOfEntry || dateOnly(h.dateOfEntry) === today; const vencimientoAutomatico = h.tipoDeCuentaEnum === 'CONTADO' && (!h.dueDate || dateOnly(h.dueDate) === today); const formaPagoEditada = !!h.tipoDeCuentaEnum && h.tipoDeCuentaEnum !== 'CONTADO'; return !!String(h.idInvoice || '').trim() || !!h.provider || !!h.montoTotal || formaPagoEditada || (!fechaAutomatica && !!h.dateOfEntry) || (!vencimientoAutomatico && !!h.dueDate) || (Array.isArray(data?.products) && data.products.length > 0) || (Array.isArray(data?.taxes) && data.taxes.length > 0) || !!String(data?.code || '').trim() || !!data?.nuevoTipo || data?.nuevoImporte != null || !!data?.nuevoDescripcion ||
+      data?.nuevoPorcentaje != null || !!h.observacionRedondeo || (!!data?.showForm && Number(pf.quantity) > 0); }
   continuarBorrador(): void {
     if (!this.draftKey || !this.datosProveedorComponent?.formInvoice || !this.datosDetallesProveedorComponent || !this.impuestosComponent) return;
     try { const d = JSON.parse(localStorage.getItem(this.draftKey) || 'null'); if (!d) return; this.draftRestoring = true;
       this.datosProveedorComponent.formInvoice.patchValue(d.header, { emitEvent: false }); this.datosProveedor = { ...d.header }; this.previousProviderId = d.header.provider ? Number(d.header.provider) : null;
-      const detail = this.datosDetallesProveedorComponent; Object.assign(detail, { products: d.products || [], product: d.product || null, selectedProductSupplier: d.selectedProductSupplier || null, inventoryConfig: d.inventoryConfig || null, purchasePresentations: d.purchasePresentations || [], descuentos: d.descuentos || [], nuevoDescuentoPorcentaje: d.nuevoDescuentoPorcentaje ?? null, nuevoDescuentoDescripcion: d.nuevoDescuentoDescripcion || '', code: d.code || '', searchMode: d.searchMode || 'supplier', showForm: !!d.showForm }); if (d.productForm && detail.formProduct) detail.formProduct.patchValue(d.productForm, { emitEvent: false });
-      const taxes = this.impuestosComponent; taxes.impuestos = d.taxes || []; taxes.nuevoTipo = d.nuevoTipo || ''; taxes.nuevoDescripcion = d.nuevoDescripcion || ''; taxes.nuevoPorcentaje = d.nuevoPorcentaje ?? null; this.productos = [...detail.products]; this.impuestos = [...taxes.impuestos]; this.showFormSubtotal = this.productos.length > 0; this.calcularTotales(); this.draftPending = false;
+      this.datosProveedorComponent.selectedPaymentTerm = d.header.tipoDeCuentaEnum || '';
+      const detail = this.datosDetallesProveedorComponent;
+      detail.products = d.products || [];
+      setTimeout(() => { if (!detail.code) detail.code = d.code || ''; });
+      const taxes = this.impuestosComponent;
+      taxes.impuestos = d.taxes || [];
+      taxes.nuevoTipo = d.nuevoTipo || '';
+      taxes.nuevoDescripcion = d.nuevoDescripcion || '';
+      taxes.nuevoPorcentaje = d.nuevoPorcentaje ?? null;
+      taxes.nuevoImporte = d.nuevoImporte ?? null;
+      this.productos = [...detail.products];
+      this.impuestos = [...taxes.impuestos];
+      this.showFormSubtotal = this.productos.length > 0;
+      this.ajusteManualActivo = !!d.ajusteManualActivo;
+      this.calcularTotales();
+      this.draftPending = false;
+      this.userEditedDraft = true;
+      // Compatibilidad con borradores del formulario anterior.
+      if (d.showForm && d.product && d.productForm) {
+        const pf = d.productForm;
+        detail.recuperarLinea({ ...d.product, tipoLinea: 'PRODUCTO', quantity: pf.quantity,
+          precioLista: pf.price, precioIncluyeIva: pf.precioIncluyeIva, iva: pf.iva,
+          description: pf.description, presentationId: pf.presentationId, descuentos: d.descuentos || [],
+          productSupplierId: d.selectedProductSupplier?.id, supplierBarcode: d.selectedProductSupplier?.supplierBarcode,
+          supplierProductCode: d.searchMode === 'supplier' ? d.code : null,
+          supplierLinked: !!d.selectedProductSupplier, linkExistingProduct: d.searchMode === 'supplier' && !d.selectedProductSupplier });
+      } else setTimeout(() => detail.enfocar());
     } catch { this.toast.error('No se pudo recuperar el borrador.'); } finally { this.draftRestoring = false; }
   }
   descartarBorrador(): void {
@@ -192,27 +244,21 @@ export class RegistrarFacturaProveedorComponent
 
   totalFactura = 0;
 
+  ajusteManualActivo = false;
+  ajusteManualConfirmado = false;
+  private totalCalculadoAlConfirmar: number | null = null;
+
 
   get totalCalculado(): number {
-
-    return this.redondear(
-      this.subtotalFactura +
-      this.totalIva +
-      this.impuestosTotal
-    );
+    return this.sumarImportesFinales([this.subtotalFactura, this.totalIva, this.impuestosTotal]);
 
   }
 
 
   get totalFacturaFisica(): number | null {
 
-    const monto = Number(
-      this.datosProveedor?.montoTotal
-    );
-
-    return Number.isFinite(monto) && monto >= 0
-      ? monto
-      : null;
+    const monto = toMoneyCents(this.datosProveedor?.montoTotal);
+    return monto !== null && monto >= 0n ? moneyCentsToApi(monto) : null;
 
   }
 
@@ -223,9 +269,11 @@ export class RegistrarFacturaProveedorComponent
       return 0;
     }
 
-    return this.redondear(
-      this.totalFacturaFisica - this.totalCalculado
-    );
+    const totalFisico = toMoneyCents(this.totalFacturaFisica);
+    const totalCalculado = toMoneyCents(this.totalCalculado);
+    return totalFisico === null || totalCalculado === null
+      ? 0
+      : moneyCentsToApi(subtractMoneyCents(totalFisico, totalCalculado));
 
   }
 
@@ -237,8 +285,26 @@ export class RegistrarFacturaProveedorComponent
     return this.ajusteRedondeo > 0.01 ? this.ajusteRedondeo : 0;
   }
 
-  get diferenciaEsRedondeo(): boolean {
-    return Math.abs(this.ajusteRedondeo) <= 0.01;
+  get requiereMotivo(): boolean {
+    return this.showFormSubtotal && this.ajusteRedondeo !== 0;
+  }
+
+  get clasificacionAjusteManual(): 'REDONDEO_MENOR' | 'MODERADA' | 'IMPORTANTE' | null {
+    const diferencia = Math.abs(this.ajusteRedondeo);
+    if (diferencia <= 1) return 'REDONDEO_MENOR';
+    return diferencia <= Math.abs(this.totalCalculado) * 0.01 ? 'MODERADA' : 'IMPORTANTE';
+  }
+
+  get etiquetaClasificacionAjusteManual(): string {
+    return ({
+      REDONDEO_MENOR: 'Redondeo menor',
+      MODERADA: 'Diferencia moderada',
+      IMPORTANTE: 'Diferencia importante',
+    } as const)[this.clasificacionAjusteManual ?? 'REDONDEO_MENOR'];
+  }
+
+  get esAdministrador(): boolean {
+    return this.tokenService.getAuthorities().some(rol => rol === 'ADMIN' || rol === 'ROLE_ADMIN');
   }
 
 
@@ -300,6 +366,7 @@ export class RegistrarFacturaProveedorComponent
 
     this.scheduleDraft();
 
+    if (this.datosProveedorComponent?.formInvoice?.dirty) this.onDraftInput();
     const nextProviderId = datos?.provider ? Number(datos.provider) : null;
 
     if (
@@ -331,8 +398,19 @@ export class RegistrarFacturaProveedorComponent
       return;
     }
 
-    this.datosProveedor =
-      datos;
+    const montoAnterior = Number(this.datosProveedor?.montoTotal);
+    const montoIngresado = Number(datos?.montoTotal);
+    const cambioMonto = Number.isFinite(montoIngresado) && montoIngresado !== montoAnterior;
+    const hayDiferencia = Number.isFinite(montoIngresado)
+      && Math.abs(montoIngresado - this.totalCalculado) > 0.001;
+
+    if (cambioMonto && (this.productos.length > 0 || this.datosProveedorComponent?.formInvoice?.get('montoTotal')?.dirty)) {
+      this.ajusteManualActivo = hayDiferencia;
+      this.ajusteManualConfirmado = false;
+      this.totalCalculadoAlConfirmar = null;
+    }
+
+    this.datosProveedor = datos;
 
     this.previousProviderId = nextProviderId;
 
@@ -351,8 +429,7 @@ export class RegistrarFacturaProveedorComponent
   datosHijo2Change(
     productos: ProductItemBuy[]
   ): void {
-
-    this.scheduleDraft();
+    this.onDraftInput();
 
     this.productos =
       productos ?? [];
@@ -383,8 +460,7 @@ export class RegistrarFacturaProveedorComponent
   datosImpuestosChange(
     impuestos: ImpuestoFacturaProveedor[]
   ): void {
-
-    this.scheduleDraft();
+    if (impuestos.length || this.impuestos.length) this.onDraftInput();
 
     this.impuestos =
       impuestos ?? [];
@@ -539,6 +615,10 @@ export class RegistrarFacturaProveedorComponent
         this.totalIva
       );
 
+    this.subtotalFactura = this.sumarImportesFinales(this.productos.map(producto => producto.subtotalNeto));
+    this.totalIva = this.sumarImportesFinales(this.productos.map(producto => producto.importeIva));
+    this.impuestosTotal = this.sumarImportesFinales(this.impuestos.map(impuesto => impuesto.importe));
+
 
     this.impuestosTotal =
       this.redondear(
@@ -553,6 +633,50 @@ export class RegistrarFacturaProveedorComponent
     this.totalFactura =
       this.totalCalculado;
 
+    this.sincronizarMontoTotalAutomatico();
+
+  }
+
+  private sincronizarMontoTotalAutomatico(): void {
+    if (this.ajusteManualActivo) {
+      if (this.ajusteManualConfirmado && this.totalCalculadoAlConfirmar !== this.totalCalculado) {
+        this.ajusteManualConfirmado = false;
+        this.totalCalculadoAlConfirmar = null;
+      }
+      return;
+    }
+
+    const montoTotal = this.totalCalculado;
+    this.datosProveedor = { ...(this.datosProveedor || {}), montoTotal };
+    this.datosProveedorComponent?.formInvoice.get('montoTotal')?.setValue(montoTotal, { emitEvent: false });
+  }
+
+  confirmarAjusteManual(confirmado: boolean): void {
+    this.ajusteManualConfirmado = confirmado;
+    this.totalCalculadoAlConfirmar = confirmado ? this.totalCalculado : null;
+  }
+
+  private validarAjusteManual(): boolean {
+    if (this.ajusteRedondeo === 0) {
+      return true;
+    }
+
+    if (!this.ajusteManualActivo || !this.ajusteManualConfirmado) {
+      this.toast.error('Confirmá explícitamente el ajuste manual del total.');
+      return false;
+    }
+
+    if (!this.datosProveedor?.observacionRedondeo?.trim()) {
+      this.toast.error('Indicá el motivo del ajuste manual.');
+      return false;
+    }
+
+    if (this.clasificacionAjusteManual === 'IMPORTANTE' && !this.esAdministrador) {
+      this.toast.error('Un ajuste manual importante requiere autorización ADMIN.');
+      return false;
+    }
+
+    return true;
   }
 
 
@@ -596,6 +720,13 @@ export class RegistrarFacturaProveedorComponent
   // =========================================================
   // REDONDEAR
   // =========================================================
+
+  private sumarImportesFinales(importes: unknown[]): number {
+    const centavos = importes
+      .map(importe => toMoneyCents(importe))
+      .filter((importe): importe is bigint => importe !== null);
+    return moneyCentsToApi(sumMoneyCents(centavos));
+  }
 
   private redondear(
     valor: number
@@ -667,9 +798,7 @@ export class RegistrarFacturaProveedorComponent
       this.productos.length === 0
     ) {
 
-      this.toast.error(
-        'Debes agregar al menos un producto a la factura.'
-      );
+      this.toast.error('Debes agregar al menos un producto, gasto o servicio a la factura.');
 
       return false;
 
@@ -723,6 +852,10 @@ export class RegistrarFacturaProveedorComponent
 
       return;
 
+    }
+
+    if (!this.validarAjusteManual()) {
+      return;
     }
 
 
@@ -851,6 +984,10 @@ export class RegistrarFacturaProveedorComponent
 
     }
 
+    if (!this.validarAjusteManual()) {
+      return;
+    }
+
 
     // =======================================================
     // CONSTRUIR DETALLES
@@ -878,23 +1015,6 @@ export class RegistrarFacturaProveedorComponent
             ) || 0;
 
 
-          const subtotal =
-            precio *
-            cantidad;
-
-
-          const importeIva =
-            (
-              subtotal *
-              iva
-            ) / 100;
-
-
-          const precioTotal =
-            subtotal +
-            importeIva;
-
-
           return {
 
             /*
@@ -916,6 +1036,9 @@ export class RegistrarFacturaProveedorComponent
             iva:
               iva,
 
+            precioIncluyeIva:
+              Boolean((producto as any).precioIncluyeIva),
+
 
             // La alícuota de la línea es la fuente de verdad; el catálogo
             // puede conservar otra alícuota histórica del producto.
@@ -925,21 +1048,7 @@ export class RegistrarFacturaProveedorComponent
               ),
 
 
-            totalStock:
-
-              (
-                Number(
-                  producto.availableStock
-                ) || 0
-              ) + cantidad,
-
-
-            precioTotal:
-
-              this.redondear(
-                precioTotal
-              )
-
+            totalStock: producto.tipoLinea === 'GASTO_SERVICIO' ? 0 : producto.totalStock
           };
 
         }
@@ -961,9 +1070,13 @@ export class RegistrarFacturaProveedorComponent
             impuesto.descripcion,
 
           porcentaje:
-            Number(
-              impuesto.porcentaje
-            ) || 0
+            impuesto.porcentaje == null ? null : Number(impuesto.porcentaje),
+
+          baseImponible:
+            impuesto.baseImponible == null ? null : Number(impuesto.baseImponible),
+
+          importe:
+            impuesto.importe == null ? null : Number(impuesto.importe)
 
         })
       );
@@ -1036,6 +1149,14 @@ export class RegistrarFacturaProveedorComponent
 
       montoTotal:
         this.totalFacturaFisica,
+
+      redondeo:
+        this.ajusteRedondeo,
+
+      ajusteManualConfirmado:
+        this.ajusteRedondeo !== 0
+          ? this.ajusteManualConfirmado
+          : null,
 
 
       observacionRedondeo:
@@ -1132,6 +1253,7 @@ export class RegistrarFacturaProveedorComponent
             clearTimeout(this.draftTimer);
             try { if (this.draftKey) localStorage.removeItem(this.draftKey); } catch { /* conservar flujo confirmado */ }
             this.resetFormulario();
+            this.userEditedDraft = false;
             this.draftSuppressed = false;
 
 
@@ -1273,6 +1395,10 @@ export class RegistrarFacturaProveedorComponent
 
     this.totalFactura =
       0;
+
+    this.ajusteManualActivo = false;
+    this.ajusteManualConfirmado = false;
+    this.totalCalculadoAlConfirmar = null;
 
 
     this.showFormSubtotal =

@@ -44,6 +44,19 @@ describe('configuración genérica de venta', () => {
     expect(saleDetailPayload({ id: 10, quantity: 2 })).toEqual({
       idProduct: 10,
       amount: 2,
+      descuentoTipo: null,
+      descuentoValor: null,
+    }));
+  it('serializa un servicio sin el id sintético del carrito', () =>
+    expect(saleDetailPayload({
+      id: -1, quantity: 1, tipoLinea: 'SERVICIO', description: 'DELIVERY', salePrice: 522, tipoIva: 'IVA_21',
+    })).toEqual({
+      tipoLinea: 'SERVICIO', idProduct: null, quantity: 1, description: 'DELIVERY', unitPriceAmount: 522,
+      tipoIva: 'IVA_21', descuentoTipo: null, descuentoValor: null,
+    }));
+  it('serializa un combo sólo mediante su identificador comercial', () =>
+    expect(saleDetailPayload({ id: -131, quantity: 1, compositePromotionRequestId: 131 })).toEqual({
+      compositePromotionRequestId: 131, quantity: 1, descuentoTipo: null, descuentoValor: null,
     }));
   it('genera el payload nuevo sin mezclar amount', () =>
     expect(
@@ -61,6 +74,8 @@ describe('configuración genérica de venta', () => {
       presentationId: 4,
       variantId: null,
       inputUnitId: null,
+      descuentoTipo: null,
+      descuentoValor: null,
     }));
   it('envía 50 con la unidad centímetro, sin sustituirlo por la equivalencia en metros', () =>
     expect(saleDetailPayload({
@@ -74,6 +89,8 @@ describe('configuración genérica de venta', () => {
       inputUnitId: 3,
       presentationId: null,
       variantId: null,
+      descuentoTipo: null,
+      descuentoValor: null,
     }));
   it('bloquea una variante sin stock', () =>
     expect(hasEnoughStock(1, 0)).toBeFalse());

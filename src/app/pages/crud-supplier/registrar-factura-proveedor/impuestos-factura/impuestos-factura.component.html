@@ -1,4 +1,9 @@
-<div class="impuestos-container">
+<details class="ip-table-panel" (toggle)="expandido = $any($event.target).open">
+  <summary>
+    <span>Impuestos adicionales ({{ impuestos.length }})</span>
+    <strong>{{ totalImpuestos | currency:'ARS' }}</strong>
+  </summary>
+  <div class="impuestos-container">
 
   <!-- =====================================================
        HEADER
@@ -8,20 +13,6 @@
 
     <div>
 
-      <h3>
-
-        <mat-icon>
-          receipt_long
-        </mat-icon>
-
-        Impuestos adicionales
-
-      </h3>
-
-      <p>
-        Ingresá IIBB, percepciones, retenciones
-        u otros impuestos de la factura.
-      </p>
       <p class="ayuda-impuestos">
         IVA se carga por producto. IIBB, percepciones y tasas dependen de la jurisdicción y condición fiscal: copiá la alícuota indicada en el comprobante.
       </p>
@@ -38,7 +29,7 @@
   <div class="form-impuesto">
 
     <mat-form-field
-      appearance="outline"
+      appearance="outline" floatLabel="always" subscriptSizing="dynamic"
       class="campo-tipo">
 
       <mat-label>
@@ -62,9 +53,17 @@
 
     </mat-form-field>
 
+    <mat-form-field appearance="outline" floatLabel="always" subscriptSizing="dynamic" class="campo-porcentaje">
+      <mat-label>Importe informado</mat-label>
+      <input matInput type="text" inputmode="decimal" [importeArgentino]="2" #importeFijo="importeArgentino" [(ngModel)]="nuevoImporte">
+      <span matTextPrefix>$&nbsp;</span>
+      <mat-hint *ngIf="importeFijo.invalido">Usá hasta dos decimales.</mat-hint>
+
+    </mat-form-field>
+
 
     <mat-form-field
-      appearance="outline"
+      appearance="outline" floatLabel="always" subscriptSizing="dynamic"
       class="campo-descripcion">
 
       <mat-label>
@@ -80,7 +79,7 @@
 
 
     <mat-form-field
-      appearance="outline"
+      appearance="outline" floatLabel="always" subscriptSizing="dynamic"
       class="campo-porcentaje">
 
       <mat-label>
@@ -95,7 +94,7 @@
         step="0.01"
         [(ngModel)]="nuevoPorcentaje">
 
-      <span matSuffix>
+      <span matTextSuffix>
         %
       </span>
 
@@ -108,10 +107,10 @@
       type="button"
       class="btn-agregar"
       [disabled]="
-        !nuevoTipo ||
-        !nuevoPorcentaje ||
-        nuevoPorcentaje <= 0 ||
-        nuevoPorcentaje > 100
+        !nuevoTipo || importeFijo.invalido ||
+         (nuevoPorcentaje == null && nuevoImporte == null) ||
+         (nuevoPorcentaje != null && (nuevoPorcentaje < 0 || nuevoPorcentaje > 100)) ||
+         (nuevoImporte != null && nuevoImporte < 0)
       "
       (click)="agregarImpuesto()">
 
@@ -163,7 +162,7 @@
     class="tabla-impuestos"
     *ngIf="impuestos.length > 0">
 
-    <table>
+    <table class="ip-table">
 
       <thead>
 
@@ -230,11 +229,11 @@
 
           <td>
 
-            {{ impuesto.porcentaje }}%
+            {{ impuesto.porcentaje == null ? 'Importe' : impuesto.porcentaje + '%' }}
 
           </td>
 
-          <td class="importe">
+          <td class="importe ip-table-amount">
 
             {{
               impuesto.importe
@@ -247,7 +246,7 @@
 
             <button
               mat-icon-button
-              color="warn"
+              class="accion-eliminar" aria-label="Eliminar impuesto"
               type="button"
               matTooltip="Eliminar impuesto"
               (click)="eliminarImpuesto(i)">
@@ -265,27 +264,6 @@
       </tbody>
 
     </table>
-
-
-    <!-- ===================================================
-         TOTAL
-    ==================================================== -->
-
-    <div class="total-impuestos">
-
-      <span>
-        Total impuestos adicionales
-      </span>
-
-      <strong>
-        {{
-          totalImpuestos
-            | currency:'ARS'
-        }}
-      </strong>
-
-    </div>
-
   </div>
-
 </div>
+</details>

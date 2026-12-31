@@ -1,0 +1,4 @@
+/* La referencia se compila con la encapsulación propia de Servicios. */
+@import "../crud-product/list-product/list-product.component.css";
+
+.producto-copy small { overflow-wrap: anywhere; }

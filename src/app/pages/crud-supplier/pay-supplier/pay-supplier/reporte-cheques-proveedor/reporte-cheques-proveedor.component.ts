@@ -12,7 +12,6 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { forkJoin } from 'rxjs';
 
 import { ChequeProveedor } from '../../../../../interfaces/cheque-proveedor';
 import { SupplierPaymentService } from '../../../../../services/supplier-payment.service';
@@ -22,7 +21,7 @@ interface ReporteChequesData {
   proveedorNombre: string;
 }
 
-type EstadoReporte = 'pendientes' | 'cobrados' | 'rechazados';
+type EstadoReporte = 'pendientes' | 'cobrados' | 'rechazados' | 'anulados';
 
 @Component({
   selector: 'app-reporte-cheques-proveedor',
@@ -50,11 +49,14 @@ export class ReporteChequesProveedorComponent implements OnInit {
     'emision',
     'cobro',
     'estado',
+    'origen',
+    'trazabilidad',
   ];
 
   pendientes: ChequeProveedor[] = [];
   cobrados: ChequeProveedor[] = [];
   rechazados: ChequeProveedor[] = [];
+  anulados: ChequeProveedor[] = [];
   cargando = true;
   error = false;
   pagina = 0;
@@ -75,21 +77,13 @@ export class ReporteChequesProveedorComponent implements OnInit {
     this.cargando = true;
     this.error = false;
 
-    forkJoin({
-      pendientes: this.supplierPaymentService.getChequesPendientesProveedor(
-        this.data.proveedorId,
-      ),
-      cobrados: this.supplierPaymentService.getChequesCobradosProveedor(
-        this.data.proveedorId,
-      ),
-      rechazados: this.supplierPaymentService.getChequesRechazadosProveedor(
-        this.data.proveedorId,
-      ),
-    }).subscribe({
-      next: (reporte) => {
-        this.pendientes = Array.isArray(reporte.pendientes) ? reporte.pendientes : [];
-        this.cobrados = Array.isArray(reporte.cobrados) ? reporte.cobrados : [];
-        this.rechazados = Array.isArray(reporte.rechazados) ? reporte.rechazados : [];
+    this.supplierPaymentService.getChequesProveedor(this.data.proveedorId).subscribe({
+      next: (cheques) => {
+        const todos = Array.isArray(cheques) ? cheques : [];
+        this.pendientes = todos.filter((cheque) => cheque.estado === 'PENDIENTE');
+        this.cobrados = todos.filter((cheque) => cheque.estado === 'COBRADO');
+        this.rechazados = todos.filter((cheque) => cheque.estado === 'RECHAZADO');
+        this.anulados = todos.filter((cheque) => cheque.estado === 'ANULADO');
         this.pagina = 0;
         this.cargando = false;
       },
@@ -102,7 +96,7 @@ export class ReporteChequesProveedorComponent implements OnInit {
   }
 
   cambiarEstado(index: number): void {
-    this.estadoActual = ['pendientes', 'cobrados', 'rechazados'][index] as EstadoReporte;
+    this.estadoActual = ['pendientes', 'cobrados', 'rechazados', 'anulados'][index] as EstadoReporte;
     this.pagina = 0;
   }
 
@@ -117,6 +111,8 @@ export class ReporteChequesProveedorComponent implements OnInit {
         return this.cobrados;
       case 'rechazados':
         return this.rechazados;
+      case 'anulados':
+        return this.anulados;
       default:
         return this.pendientes;
     }

@@ -1,3 +1,9 @@
-.title__color{
-    color: white;
-}
+:host { display: block; width: min(480px, 94vw); overflow: hidden; border-radius: 16px; background: #fff; }
+.container__title { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 20px 22px; color: #fff; background: linear-gradient(135deg, #39216d, #7955bb); }
+.title__color { margin: 0; color: #fff; font-size: 1.2rem; line-height: 1.3; }
+.dialog-close { flex: 0 0 auto; color: #fff; }
+h3[mat-dialog-title] { margin: 0; padding: 18px 22px 0; color: #39216d; font-size: 1rem; }
+mat-dialog-content { padding: 20px 22px; overflow-x: hidden; }
+mat-dialog-content mat-form-field { width: 100%; }
+mat-dialog-actions { gap: 8px; margin: 0; padding: 14px 22px; border-top: 1px solid #eee9f4; }
+@media (max-width: 480px) { mat-dialog-actions { align-items: stretch; flex-direction: column-reverse; } mat-dialog-actions button { width: 100%; } }

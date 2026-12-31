@@ -7,9 +7,9 @@ export type BusinessSegment =
 export type RolUsuario = 'ADMIN' | 'VENDEDOR' | 'COMPRADOR';
 export interface UsuarioEmpresa {
   id: number;
-  nombre: string;
-  apellido: string;
-  email: string;
+  nombre: string | null;
+  apellido: string | null;
+  email: string | null;
   pais?: string;
   role: RolUsuario;
   enabled: boolean;
@@ -61,6 +61,7 @@ export interface PermisoEmpresa {
   descripcion?: string;
   grupo: string;
 }
+export interface PermisoCatalogo { code: string; name: string; module: string; sensitivity: 'MEDIA' | 'ALTA' | 'CRITICA'; profiles: string[]; }
 export type PermisosUsuarioResponse = UsuarioEmpresa;
 export interface PermisosUsuarioRequest {
   role: RolUsuario;

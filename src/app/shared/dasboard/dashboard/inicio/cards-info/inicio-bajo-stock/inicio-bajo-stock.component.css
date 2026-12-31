@@ -16,43 +16,17 @@
 
 }
 
-thead{
-
-    background:#f5f6fb;
-
-}
-
 th{
-
-    padding:14px;
 
     text-align:left;
 
-    color:#666;
-
-    font-weight:600;
-
     border-bottom:1px solid #ececec;
-
-}
-
-td{
-
-    padding:14px;
-
-    border-bottom:1px solid #f2f2f2;
 
 }
 
 tbody tr{
 
     transition:.20s;
-
-}
-
-tbody tr:hover{
-
-    background:#fafbff;
 
 }
 

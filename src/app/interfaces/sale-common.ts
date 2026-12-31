@@ -16,7 +16,10 @@ export interface TicketDetail {
 
   price: number;
 
-  idProduct: number;
+  idProduct?: number | null;
+
+  tipoLinea?: 'PRODUCTO' | 'SERVICIO';
+  tipoIva?: import('./tipo-iva').TipoIva | null;
 
   productName: string;
 
@@ -29,12 +32,29 @@ export interface TicketDetail {
   marca: string;
 
   iva: number;
+  netoGravado?: number | null;
+  importeNeto?: number | null;
+  importeIva?: number | null;
 
   subTotal: number;
 
   unitProfit?: number | null;
 
   totalProfit?: number | null;
+  descuentoTipo?: 'PORCENTAJE' | 'IMPORTE_FIJO' | null;
+  descuentoValor?: number | null;
+  descuentoImporte?: number | null;
+  importeFinal?: number | null;
+  originalUnitPriceAmount?: number | null;
+  descuentoOrigen?: 'MANUAL' | 'PROMOCION' | null;
+  promocionDescripcion?: string | null;
+  promocionSoloEfectivo?: boolean | null;
+  compositePromotionRequestId?: number | null;
+  compositePromotionId?: number | null;
+  compositePromotionName?: string | null;
+  compositePromotionGroup?: string | null;
+  compositePromotionPriceShare?: number | null;
+  compositePromotionCostSnapshot?: number | null;
 
   gastronomySelections?: TicketDetailGastronomySelection[];
 }
@@ -56,7 +76,23 @@ import { PagoTicketRequest, PagoTicketResponse } from './pago-ticket';
 import { FiscalAuthorizationStatus, ModoFacturacion } from './arca';
 
 export interface SaleCommon {
+  totalComercial?: number;
+  totalGarantias?: number;
+  totalACobrar?: number;
+  envases?: { borrowerId: number | null; reference: string | null; phone: string | null; exchanges: { typeId: number; emptyReturned: number }[]; guarantees?: { typeId: number; quantity: number; unitAmount: number }[] } | null;
   requestId?: string;
+  quoteFingerprint?: string;
+  descuentoTotal?: number;
+  detalles?: TicketQuoteLineDetail[];
+  descuentoGlobalTipo?: 'PORCENTAJE' | 'IMPORTE_FIJO' | null;
+  descuentoGlobalValor?: number | null;
+  descuentoGlobalImporte?: number | null;
+  usuarioVentaId?: number | null;
+  usuarioVentaNombre?: string | null;
+  createdAt?: string | Date | null;
+  descuentoAutorizadoPorId?: number | null;
+  descuentoAutorizadoPorNombre?: string | null;
+  descuentoAutorizadoEn?: string | Date | null;
   puntoCajaId?: number | null;
   modoFacturacion?: ModoFacturacion;
   fiscalStatus?: FiscalAuthorizationStatus;
@@ -128,7 +164,7 @@ export interface SaleCommon {
   ivaTotal?: number;
   importeExento?: number;
   importeNoGravado?: number;
-  desgloseIva?: unknown[];
+  desgloseIva?: DesgloseIva[];
 
   // =========================================================
   // DETALLES
@@ -153,4 +189,24 @@ export interface SaleCommon {
   saldoPendiente?: number;
 
   pagosRegistrados?: PagoTicketResponse[];
+  returnTrace?: { status: 'SIN_DEVOLUCIONES' | 'DEVOLUCION_PARCIAL' | 'DEVUELTA_TOTALMENTE'; originalAmount: number; returnedAmount: number; remainingAmount: number; original?: { id: number; number: string }; creditNotes: { id: number; number: string; date: string; amount: number; billingMode: string; fiscalStatus: string | null; refunds: PagoTicketResponse[] }[] };
+}
+
+/** Importes fiscales por renglón devueltos exclusivamente por la cotización. */
+export interface TicketQuoteLineDetail {
+  indice: number;
+  importeOriginal: number;
+  descuento: number;
+  importeFinal: number;
+  compositePromotionRequestId?: number | null;
+  descuentoOrigen?: 'MANUAL' | 'PROMOCION' | null;
+}
+
+/** Desglose fiscal exacto devuelto por la cotización del servidor. */
+export interface DesgloseIva {
+  tipoIva: import('./tipo-iva').TipoIva;
+  codigoArca: number | null;
+  porcentajeIva: number;
+  netoGravado: number;
+  importeIva: number;
 }

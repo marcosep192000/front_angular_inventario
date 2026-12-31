@@ -17,6 +17,7 @@
     "Helvetica Neue",
     sans-serif;
 }
+.btn-ver-turnos{min-height:32px;border-color:#d8caea!important;color:#56338b!important;font-size:12px}.btn-ver-turnos mat-icon{margin-right:3px;font-size:17px;width:17px;height:17px}.sin-turnos{color:#93899d;font-size:12px}
 
 
 /* ==========================================================
@@ -97,7 +98,6 @@
 
   font-size: 14px;
 }
-
 
 /* ==========================================================
    CAJA ACTUAL
@@ -982,16 +982,6 @@
 .table th {
   height: 48px;
 
-  padding: 0 16px;
-
-  background: #522e92;
-
-  color: #ffffff;
-
-  font-size: 13px;
-
-  font-weight: 600;
-
   white-space: nowrap;
 
   border: none;
@@ -1017,13 +1007,11 @@
 
   padding: 0 16px;
 
-  color: #444444;
-
   font-size: 13px;
 
   white-space: nowrap;
 
-  border-bottom: 1px solid #eeeeee;
+  border-bottom: 1px solid #f0edf4;
 }
 
 
@@ -1049,9 +1037,6 @@
 }
 
 
-.table .mat-mdc-row:hover {
-  background: #faf7ff;
-}
 
 
 .table .mat-mdc-row:nth-child(even) {
@@ -1768,3 +1753,4 @@
 }
 }
 .selector-punto{display:flex;align-items:center;gap:12px;margin:0 0 16px;padding:12px 16px;border:1px solid #ded7e6;border-radius:12px;background:#fff}.selector-punto label{font-weight:700}.selector-punto select{min-width:190px;padding:9px 11px;border:1px solid #cfc5d9;border-radius:9px;background:#fff}
+.turno-panel{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;margin:18px 0;padding:14px 16px;border:1px solid #dfd3ee;border-radius:12px;background:linear-gradient(135deg,#fcfaff,#f4effa)}.turno-responsable,.turno-sin-responsable{display:flex;align-items:center;gap:12px;min-width:0}.turno-icono{display:grid;place-items:center;width:42px;height:42px;flex:0 0 auto;border-radius:10px;background:#6f4aad;color:#fff}.turno-responsable>div:nth-child(2){display:grid;gap:2px;min-width:0}.turno-responsable small,.vendedores-activos small{font-size:10px;font-weight:800;letter-spacing:.8px;color:#654096}.turno-responsable strong{font-size:15px;color:var(--ip-text,#30283c)}.turno-responsable span{font-size:12px;color:var(--ip-muted,#70687a)}.turno-acciones{display:flex;gap:8px;margin-left:auto}.turno-sin-responsable{color:var(--ip-muted,#70687a);font-size:13px}.vendedores-activos{grid-column:1 / -1;padding-top:12px;border-top:1px solid #e6def0}.vendedores-lista{display:flex;flex-wrap:wrap;gap:8px;margin-top:7px}.vendedores-lista span{display:inline-flex;align-items:center;gap:5px;padding:6px 9px;border-radius:14px;background:#e9f6ed;color:#327541;font-size:12px}.vendedores-lista mat-icon{font-size:16px;width:16px;height:16px}.btn-historial-turnos{white-space:nowrap}@media(max-width:800px){.turno-panel{grid-template-columns:1fr}.turno-acciones{margin-left:0;flex-wrap:wrap}.btn-historial-turnos{justify-self:start}}@media(max-width:600px){.turno-responsable{align-items:flex-start;flex-wrap:wrap}.turno-acciones{width:100%}.turno-acciones button{flex:1 1 auto}.btn-historial-turnos{width:100%}}

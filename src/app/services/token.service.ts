@@ -115,11 +115,11 @@ export class TokenService {
     return [];
   }
 
-  public logOut(): void {
+  public logOut(redirect = true): void {
     if (this.isBrowser()) {
       this.limpiarSesionLocal();
       this.loggedIn.next(false);
-      this.router.navigateByUrl('/login');
+      if (redirect) this.router.navigateByUrl('/login', { replaceUrl: true });
     }
   }
 

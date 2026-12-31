@@ -96,10 +96,9 @@
 
         <strong>
 
-          {{
-          totalPendiente
-          | currency:'ARS':'symbol':'1.2-2'
-          }}
+          {{ saldoPendienteProveedorDisponible
+            ? (saldoPendienteProveedor | currency:'ARS':'symbol':'1.2-2')
+            : estadoResumenFinanciero }}
 
         </strong>
 
@@ -114,7 +113,7 @@
        RESUMEN GENERAL
   ========================================================== -->
 
-  <section class="pay-supplier-card resumen-general">
+  <ng-container *ngIf="false">
 
     <div class="resumen-title">
 
@@ -125,7 +124,7 @@
         </h3>
 
         <span>
-          Estado financiero del proveedor
+        Resumen de cuenta corriente del proveedor
         </span>
 
       </div>
@@ -146,10 +145,9 @@
 
         <strong>
 
-          {{
-          totalFacturado
-          | currency:'ARS':'symbol':'1.2-2'
-          }}
+          {{ resumenFinancieroDisponible
+            ? (cuentaCorriente?.totalFacturado | currency:'ARS':'symbol':'1.2-2')
+            : estadoResumenFinanciero }}
 
         </strong>
 
@@ -166,10 +164,9 @@
 
         <strong>
 
-          {{
-          totalPagado
-          | currency:'ARS':'symbol':'1.2-2'
-          }}
+          {{ resumenFinancieroDisponible
+            ? (cuentaCorriente?.totalPagado | currency:'ARS':'symbol':'1.2-2')
+            : estadoResumenFinanciero }}
 
         </strong>
 
@@ -186,10 +183,9 @@
 
         <strong>
 
-          {{
-          totalPendiente
-          | currency:'ARS':'symbol':'1.2-2'
-          }}
+          {{ resumenFinancieroDisponible
+            ? (cuentaCorriente?.saldoPendiente | currency:'ARS':'symbol':'1.2-2')
+            : estadoResumenFinanciero }}
 
         </strong>
 
@@ -212,7 +208,7 @@
 
     </div>
 
-  </section>
+  </ng-container>
 
 
   <!-- =========================================================
@@ -336,7 +332,7 @@
             facturas.length > 0
           ">
 
-          <table mat-table [dataSource]="facturas" class="tabla-facturas">
+          <table mat-table [dataSource]="facturas" class="tabla-facturas ip-table">
 
 
             <!-- NÚMERO -->
@@ -413,13 +409,13 @@
 
             <ng-container matColumnDef="total">
 
-              <th mat-header-cell *matHeaderCellDef>
+              <th mat-header-cell *matHeaderCellDef class="ip-table-amount">
 
                 Total
 
               </th>
 
-              <td mat-cell *matCellDef="let factura">
+              <td mat-cell *matCellDef="let factura" class="ip-table-amount">
 
                 <strong>
 
@@ -439,19 +435,16 @@
 
             <ng-container matColumnDef="pagado">
 
-              <th mat-header-cell *matHeaderCellDef>
+              <th mat-header-cell *matHeaderCellDef class="ip-table-amount">
 
-                Pagado
+                Pagos aplicados
 
               </th>
 
-              <td mat-cell *matCellDef="let factura">
+              <td mat-cell *matCellDef="let factura" class="ip-table-amount">
 
                 {{
-                (
-                factura.montoTotal -
-                obtenerSaldoFactura(factura)
-                )
+                (factura.pagosAplicados || 0)
                 | currency:'ARS':'symbol':'1.2-2'
                 }}
 
@@ -460,17 +453,36 @@
             </ng-container>
 
 
-            <!-- SALDO -->
+            <!-- CRÉDITO APLICADO -->
 
-            <ng-container matColumnDef="saldo">
+            <ng-container matColumnDef="credito">
 
-              <th mat-header-cell *matHeaderCellDef>
+              <th mat-header-cell *matHeaderCellDef class="ip-table-amount">
 
-                Saldo
+                Crédito aplicado
 
               </th>
 
-              <td mat-cell *matCellDef="let factura">
+              <td mat-cell *matCellDef="let factura" class="ip-table-amount">
+
+                {{ (factura.creditoAplicado || 0) | currency:'ARS':'symbol':'1.2-2' }}
+
+              </td>
+
+            </ng-container>
+
+
+            <!-- DEUDA NETA -->
+
+            <ng-container matColumnDef="saldo">
+
+              <th mat-header-cell *matHeaderCellDef class="ip-table-amount">
+
+                Deuda neta
+
+              </th>
+
+              <td mat-cell *matCellDef="let factura" class="ip-table-amount">
 
                 <strong class="saldo-tabla">
 
@@ -498,10 +510,16 @@
 
               <td mat-cell *matCellDef="let factura">
 
-                <span class="estado" [ngClass]="{
+                <span class="estado ip-table-status" [ngClass]="{
 
                     'estado-pagada':
                       obtenerEstadoFactura(factura) === 'PAGADA',
+
+                    'estado-credito':
+                      obtenerEstadoFactura(factura) === 'SALDADA CON CRÉDITO',
+
+                    'estado-mixta':
+                      obtenerEstadoFactura(factura) === 'SALDADA MIXTA',
 
                     'estado-pendiente':
                       obtenerEstadoFactura(factura) === 'PENDIENTE',
@@ -537,7 +555,7 @@
 
               <td mat-cell *matCellDef="let factura">
 
-                <div class="acciones-tabla">
+                <div class="acciones-tabla acciones-factura ip-table-actions">
 
 
                   <!-- VER -->
@@ -549,6 +567,12 @@
                     </mat-icon>
 
                   </button>
+
+                  <span *ngIf="tieneDevolucionesConfirmadas(factura)" class="return-indicator" matTooltip="Esta factura tiene devoluciones confirmadas. Consultá el detalle para ver el historial.">
+                    Con devoluciones
+                  </span>
+
+                  <button *ngIf="puedeRegistrarDevoluciones" mat-icon-button type="button" matTooltip="Registrar devolución" (click)="registrarDevolucionFactura(factura)"><mat-icon>assignment_return</mat-icon></button>
 
 
                   <!-- PAGAR -->
@@ -579,7 +603,7 @@
 
                   <!-- PAGADA -->
 
-                  <span class="estado estado-pagada" *ngIf="
+                  <span class="estado estado-pagada ip-table-status" *ngIf="
                       obtenerSaldoFactura(factura) <= 0
                     ">
 
@@ -795,7 +819,7 @@
 
           <div class="tabla-wrapper">
 
-            <table class="tabla-cuenta">
+            <table class="tabla-cuenta ip-table">
 
               <thead>
 
@@ -818,11 +842,15 @@
                   </th>
 
                   <th>
-                    Pagado
+                    Pagos aplicados
                   </th>
 
                   <th>
-                    Saldo
+                    Crédito aplicado
+                  </th>
+
+                  <th>
+                    Deuda neta
                   </th>
 
                   <th>
@@ -904,14 +932,23 @@
                   </td>
 
 
-                  <!-- SALDO -->
+                  <!-- CRÉDITO APLICADO -->
+
+                  <td>
+
+                    {{ (factura.creditoAplicado || 0) | currency:'ARS':'symbol':'1.2-2' }}
+
+                  </td>
+
+
+                  <!-- DEUDA NETA -->
 
                   <td>
 
                     <strong class="saldo-tabla">
 
                       {{
-                      factura.saldo
+                      obtenerSaldoFactura(factura)
                       | currency:'ARS':'symbol':'1.2-2'
                       }}
 
@@ -924,23 +961,29 @@
 
                   <td>
 
-                    <span class="estado" [ngClass]="{
+                    <span class="estado ip-table-status" [ngClass]="{
 
                         'estado-pagada':
-                          factura.estado === 'PAGADA',
+                          obtenerEstadoFactura(factura) === 'PAGADA',
+
+                        'estado-credito':
+                          obtenerEstadoFactura(factura) === 'SALDADA CON CRÉDITO',
+
+                        'estado-mixta':
+                          obtenerEstadoFactura(factura) === 'SALDADA MIXTA',
 
                         'estado-pendiente':
-                          factura.estado === 'PENDIENTE',
+                          obtenerEstadoFactura(factura) === 'PENDIENTE',
 
                         'estado-parcial':
-                          factura.estado === 'PARCIAL',
+                          obtenerEstadoFactura(factura) === 'PARCIAL',
 
                         'estado-vencida':
-                          factura.estado === 'VENCIDA'
+                          obtenerEstadoFactura(factura) === 'VENCIDA'
 
                       }">
 
-                      {{ factura.estado }}
+                      {{ obtenerEstadoFactura(factura) }}
 
                     </span>
 
@@ -950,6 +993,8 @@
                   <!-- ACCIÓN -->
 
                   <td>
+
+                    <div class="acciones-tabla acciones-factura ip-table-actions">
 
                     <button mat-icon-button type="button" class="accion-ver" matTooltip="Ver detalle" (click)="verDetalleFactura(factura)">
 
@@ -970,7 +1015,8 @@
   </mat-icon>
 
 </button>
-                    <button mat-raised-button color="primary" type="button" *ngIf="factura.saldo > 0"
+                    <button *ngIf="puedeRegistrarDevoluciones" mat-icon-button type="button" matTooltip="Registrar devolución" (click)="registrarDevolucionFactura(factura)"><mat-icon>assignment_return</mat-icon></button>
+                    <button mat-raised-button color="primary" type="button" *ngIf="obtenerSaldoFactura(factura) > 0"
                       matTooltip="Pagar factura de cuenta corriente" (click)="pagarFacturaCuentaCorriente(factura)">
 
                       <mat-icon>
@@ -980,6 +1026,8 @@
                       Pagar
 
                     </button>
+
+                    </div>
 
                   </td>
 
@@ -1157,7 +1205,7 @@
             cheques.length > 0
           ">
 
-          <table mat-table [dataSource]="cheques" class="tabla-cheques">
+          <table mat-table [dataSource]="cheques" class="tabla-cheques ip-table">
 
 
             <!-- NÚMERO -->
@@ -1225,13 +1273,13 @@
 
             <ng-container matColumnDef="monto">
 
-              <th mat-header-cell *matHeaderCellDef>
+              <th mat-header-cell *matHeaderCellDef class="ip-table-amount">
 
                 Monto
 
               </th>
 
-              <td mat-cell *matCellDef="let cheque">
+              <td mat-cell *matCellDef="let cheque" class="ip-table-amount">
 
                 <strong>
 
@@ -1303,7 +1351,7 @@
 
               <td mat-cell *matCellDef="let cheque">
 
-                <span class="estado estado-pendiente">
+                <span class="estado estado-pendiente ip-table-status">
 
                   {{ cheque.estado }}
 
@@ -1326,26 +1374,25 @@
 
               <td mat-cell *matCellDef="let cheque">
 
-                <div class="acciones-tabla">
+                <div class="acciones-tabla ip-table-actions">
 
 
-                  <!-- COBRAR -->
-
-                  <button mat-raised-button color="primary" type="button" matTooltip="Registrar cobro"
+                  <button mat-raised-button color="primary" type="button"
+                    [matTooltip]="chequeTieneCobroFuturo(cheque) ? 'Este cheque podrá pagarse a partir del ' + formatearFecha(cheque.fechaCobro) + '.' : 'Pagar cheque y registrar el movimiento de Caja'"
+                    [disabled]="procesandoCheque(cheque) || chequeTieneCobroFuturo(cheque)"
                     (click)="cobrarCheque(cheque)">
 
                     <mat-icon>
                       payments
                     </mat-icon>
 
-                    Cobrar
+                    Pagar
 
                   </button>
 
 
-                  <!-- RECHAZAR -->
-
                   <button mat-stroked-button color="warn" type="button" matTooltip="Rechazar cheque"
+                    [disabled]="procesandoCheque(cheque)"
                     (click)="rechazarCheque(cheque)">
 
                     <mat-icon>
@@ -1354,6 +1401,13 @@
 
                     Rechazar
 
+                  </button>
+
+                  <button mat-stroked-button type="button" matTooltip="Anular cheque"
+                    [disabled]="procesandoCheque(cheque)"
+                    (click)="anularCheque(cheque)">
+                    <mat-icon>block</mat-icon>
+                    Anular cheque
                   </button>
 
                 </div>
@@ -1386,6 +1440,43 @@
     </mat-tab>
 
   </mat-tab-group>
+
+  <section class="pay-supplier-card credits-panel" *ngIf="creditosProveedor.length">
+    <mat-expansion-panel class="credits-panel-toggle">
+      <mat-expansion-panel-header>
+        <mat-panel-title>Créditos a favor</mat-panel-title>
+        <mat-panel-description>Disponible {{ resumenCreditosProveedor.availableAmount | currency:'ARS':'symbol':'1.2-2' }}</mat-panel-description>
+      </mat-expansion-panel-header>
+    <div class="credits-summary">
+      <div><span>Crédito generado</span><strong>{{ resumenCreditosProveedor.generatedAmount | currency:'ARS':'symbol':'1.2-2' }}</strong></div>
+      <div><span>Crédito aplicado</span><strong>{{ resumenCreditosProveedor.appliedAmount | currency:'ARS':'symbol':'1.2-2' }}</strong></div>
+      <div><span>Crédito disponible</span><strong>{{ resumenCreditosProveedor.availableAmount | currency:'ARS':'symbol':'1.2-2' }}</strong></div>
+    </div>
+    <mat-accordion class="credits-accordion">
+      <mat-expansion-panel *ngFor="let group of gruposCreditoPorFactura">
+        <mat-expansion-panel-header>
+          <mat-panel-title>Factura {{ group.invoiceNumber }}</mat-panel-title>
+          <mat-panel-description>{{ group.credits.length }} devolución{{ group.credits.length === 1 ? '' : 'es' }} · Disponible {{ group.availableAmount | currency:'ARS':'symbol':'1.2-2' }}</mat-panel-description>
+        </mat-expansion-panel-header>
+        <div class="credit-group-totals">
+          <span>Generado <strong>{{ group.generatedAmount | currency:'ARS':'symbol':'1.2-2' }}</strong></span>
+          <span>Aplicado <strong>{{ group.appliedAmount | currency:'ARS':'symbol':'1.2-2' }}</strong></span>
+          <span>Disponible <strong>{{ group.availableAmount | currency:'ARS':'symbol':'1.2-2' }}</strong></span>
+        </div>
+        <article class="credit-row" *ngFor="let credit of group.credits">
+          <div><strong>{{ credit.internalNumber }}</strong><small>Devolución {{ credit.returnDate }} · {{ politicaCredito(credit) }}</small></div>
+          <span>Generado {{ credit.generatedAmount | currency:'ARS':'symbol':'1.2-2' }}</span>
+          <span>Aplicado {{ credit.appliedAmount | currency:'ARS':'symbol':'1.2-2' }}</span>
+          <strong>Disponible {{ credit.availableAmount | currency:'ARS':'symbol':'1.2-2' }}</strong>
+          <button *ngIf="puedeGestionarCreditos && credit.availableAmount > 0" mat-stroked-button color="primary" (click)="aplicarCredito(credit)">Aplicar crédito</button>
+          <div class="credit-history" *ngFor="let app of aplicacionesCredito[credit.supplierReturnId]">
+            <span>{{ app.applicationType }}</span><span>Factura destino {{ app.targetInvoiceProviderId }}</span><span>{{ app.applicationDate }}</span><strong>{{ app.amount | currency:'ARS':'symbol':'1.2-2' }}</strong>
+          </div>
+        </article>
+      </mat-expansion-panel>
+    </mat-accordion>
+    </mat-expansion-panel>
+  </section>
 
 
   <!-- =========================================================
@@ -1642,7 +1733,25 @@
 
         </div>
 
+        <div class="form-row">
+          <mat-form-field appearance="outline"><mat-label>Origen del cheque</mat-label><mat-select formControlName="origenCheque"><mat-option value="PROPIO">Cheque propio</mat-option><mat-option value="TERCERO">Cheque de tercero</mat-option></mat-select></mat-form-field>
+        </div>
+        <div class="form-row" *ngIf="esChequeTercero">
+          <mat-form-field appearance="outline" class="full-width"><mat-label>Cheque de tercero disponible</mat-label><mat-select formControlName="chequeTerceroId"><mat-option *ngFor="let cheque of chequesTercerosDisponibles" [value]="cheque.id" [disabled]="chequesTercerosExcedidos.has(cheque.id)">{{ cheque.clienteNombre }} · {{ cheque.banco }} {{ cheque.numeroCheque }} · $ {{ cheque.monto }}</mat-option></mat-select><mat-hint *ngIf="cargandoChequesTerceros">Cargando cartera...</mat-hint><mat-error *ngIf="formPago.get('chequeTerceroId')?.hasError('required')">Selecciona un cheque disponible.</mat-error></mat-form-field>
+        </div>
+        <div class="nota" *ngIf="esChequeTercero && chequeTerceroSeleccionado">
+          <strong>Cliente:</strong> {{ chequeTerceroSeleccionado.clienteNombre }} · <strong>Banco y número:</strong> {{ chequeTerceroSeleccionado.banco }} {{ chequeTerceroSeleccionado.numeroCheque }} · <strong>Titular/librador:</strong> {{ chequeTerceroSeleccionado.titularCheque }} · <strong>Importe:</strong> $ {{ chequeTerceroSeleccionado.monto }} · <strong>Fecha de cobro:</strong> {{ chequeTerceroSeleccionado.fechaCobro }}
+        </div>
+        <p class="mensaje-error" *ngIf="advertenciaChequeTercero">{{ advertenciaChequeTercero }}</p>
+        <div class="form-row" *ngIf="!esChequeTercero">
+          <input type="hidden" formControlName="origenCheque">
+          <mat-form-field appearance="outline"><mat-label>Cuenta bancaria</mat-label><mat-select formControlName="cuentaBancariaId"><mat-option *ngFor="let cuenta of cuentasCheque" [value]="cuenta.id">{{cuenta.banco}} · {{cuenta.numeroCuenta}}</mat-option></mat-select><mat-error *ngIf="formPago.get('cuentaBancariaId')?.hasError('required')">Obligatoria.</mat-error></mat-form-field>
+          <mat-form-field appearance="outline"><mat-label>Chequera</mat-label><mat-select formControlName="chequeraId"><mat-option *ngFor="let chequera of chequerasCheque" [value]="chequera.id">{{chequera.descripcion}} ({{chequera.numeroInicial}}–{{chequera.numeroFinal}})</mat-option></mat-select><mat-error *ngIf="formPago.get('chequeraId')?.hasError('required')">Obligatoria.</mat-error></mat-form-field>
+        </div>
+        <p class="nota" *ngIf="siguienteCheque">Próximo número disponible: <strong>{{siguienteCheque}}</strong></p>
 
+
+        <ng-container *ngIf="!esChequeTercero">
         <!-- FILA 1 -->
 
         <div class="form-row">
@@ -1673,7 +1782,7 @@
               Banco
             </mat-label>
 
-            <input matInput formControlName="banco">
+            <input matInput formControlName="banco" readonly>
 
             <mat-error *ngIf="
                 formPago.get('banco')?.hasError('required')
@@ -1699,7 +1808,7 @@
               Titular
             </mat-label>
 
-            <input matInput formControlName="titular">
+            <input matInput formControlName="titular" readonly>
 
             <mat-error *ngIf="
                 formPago.get('titular')?.hasError('required')
@@ -1715,7 +1824,7 @@
           <mat-form-field appearance="outline">
 
             <mat-label>
-              Quién entrega
+              Entregado por
             </mat-label>
 
             <input matInput formControlName="quienEntrego">
@@ -1741,7 +1850,7 @@
           <mat-form-field appearance="outline">
 
             <mat-label>
-              Nombre de entrega
+              Entregado a
             </mat-label>
 
             <input matInput formControlName="nombreEntrega">
@@ -1799,6 +1908,10 @@
 
             </mat-error>
 
+            <mat-error *ngIf="formPago.hasError('fechaChequeInvalida')">
+              La fecha de emisión no puede ser posterior a la fecha de cobro.
+            </mat-error>
+
           </mat-form-field>
 
 
@@ -1813,6 +1926,7 @@
           </mat-form-field>
 
         </div>
+        </ng-container>
 
       </div>
 
@@ -1824,7 +1938,7 @@
       <div class="acciones">
 
 
-        <button mat-stroked-button type="button" class="btn-cancelar" [disabled]="procesandoPago"
+        <button mat-stroked-button type="button" class="btn-cancelar" [disabled]="procesandoPago || confirmandoPago"
           (click)="cancelarPago()">
 
           <mat-icon>
@@ -1838,6 +1952,7 @@
 
         <button mat-raised-button color="primary" type="submit" class="btn-pagar" [disabled]="
             procesandoPago ||
+            confirmandoPago ||
             formPago.invalid
           ">
 

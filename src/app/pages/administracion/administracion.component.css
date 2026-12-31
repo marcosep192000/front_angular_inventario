@@ -255,6 +255,8 @@ label[mat-stroked-button] {
   height: 17px;
   font-size: 17px;
 }
+.turnos-config{max-width:760px}.turnos-config-body{display:grid;gap:14px;margin-top:12px}.modalidad-explicacion{padding:12px;border-radius:10px;background:#f7f3fc;color:#493564}.modalidad-explicacion p{margin:5px 0}.bloqueo{display:flex;align-items:center;gap:7px;color:#9b3e49}
+.telegram-panel{max-width:980px}.panel-title small{display:block;color:#7b7289;margin-top:3px}.panel-title span{display:flex;align-items:center;gap:5px}.panel-title span.saved{background:#e5f5ec;color:#16794b}.panel-title span mat-icon{font-size:16px;width:16px;height:16px}.telegram-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.telegram-card{display:grid;gap:14px;padding:18px;border:1px solid #e6def2;border-radius:14px;background:#fdfcff}.telegram-card-title{display:flex;gap:10px;align-items:flex-start}.telegram-card-title>mat-icon{padding:8px;border-radius:10px;background:#eee8f8;color:#5c3b93}.telegram-card h3,.telegram-help h3{margin:0;color:#3d2c52;font-size:1rem}.telegram-card p{margin:3px 0 0;color:#7b7289;font-size:.8rem}.telegram-card mat-form-field{width:100%}.telegram-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:18px}.connection-status{display:flex;align-items:center;gap:5px;font-size:.82rem;font-weight:700}.connection-status mat-icon{font-size:18px;width:18px;height:18px}.connection-status.success{color:#16794b}.connection-status.error{color:#b54747}.telegram-help{display:grid;grid-template-columns:1.1fr 1fr;gap:18px;margin-top:20px;padding:16px;border-radius:14px;background:#f6f2fb;color:#5a486e}.telegram-help>div{display:flex;gap:10px}.telegram-help>div>mat-icon{color:#6745a4}.telegram-help code{display:inline-block;margin:10px 5px 0 0;padding:4px 7px;border-radius:6px;background:#e9e1f5;color:#4d3475;font-size:.8rem}.telegram-help p{margin:0;font-size:.84rem;line-height:1.55}
 @media (max-width: 1050px) {
   .form-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -281,4 +283,6 @@ label[mat-stroked-button] {
     grid-column: auto;
     width: 100%;
   }
+  .telegram-grid,.telegram-help{grid-template-columns:1fr}.telegram-actions button{width:100%}
 }
+.envases-configuracion{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:14px 16px;border:1px solid var(--ip-border,#e3deea);border-radius:12px;background:#faf9fc}.envases-configuracion div{display:flex;flex-direction:column;gap:4px}.envases-configuracion small{color:var(--ip-muted,#675f72);font-size:12px}@media(max-width:600px){.envases-configuracion{align-items:flex-start;flex-direction:column}}

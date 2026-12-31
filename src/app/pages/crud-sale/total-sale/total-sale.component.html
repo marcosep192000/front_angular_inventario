@@ -2,18 +2,37 @@
   <header>
     <div><p>COBRO DE VENTA</p><h2>Medios de pago</h2></div>
     <div class="total-venta"><span>Total</span><strong>{{ totalVenta | currency:'ARS':'symbol':'1.2-2' }}</strong></div>
+    <button mat-icon-button type="button" class="dialog-close" aria-label="Cerrar" (click)="cancelar()"><mat-icon>close</mat-icon></button>
   </header>
 
   <main>
     <div class="pagos-titulo"><div><h3>Pagos recibidos</h3><span>Podés combinar distintos medios de pago.</span></div><button mat-stroked-button type="button" (click)="agregarPago()"><mat-icon>add</mat-icon>Agregar pago</button></div>
 
     <article class="pago-fila" *ngFor="let pago of pagos; let i = index">
-      <span class="numero-pago">{{ i + 1 }}</span>
-      <mat-form-field appearance="outline"><mat-label>Medio de pago</mat-label><mat-select [(ngModel)]="pago.medioPago" [ngModelOptions]="{standalone: true}"><mat-option *ngFor="let medio of mediosPago" [value]="medio.valor">{{ medio.etiqueta }}</mat-option></mat-select></mat-form-field>
-      <mat-form-field appearance="outline"><mat-label>Monto</mat-label><span matTextPrefix>$&nbsp;</span><input matInput type="number" min="0.01" step="0.01" [(ngModel)]="pago.monto" [ngModelOptions]="{standalone: true}"></mat-form-field>
-      <mat-form-field appearance="outline" *ngIf="requiereReferencia(pago.medioPago)"><mat-label>Referencia</mat-label><input matInput maxlength="120" placeholder="Nº de operación, cupón o cheque" [(ngModel)]="pago.referencia" [ngModelOptions]="{standalone: true}"></mat-form-field>
-      <div class="sin-referencia" *ngIf="!requiereReferencia(pago.medioPago)">Sin referencia requerida</div>
-      <button mat-icon-button type="button" class="eliminar-pago accion-eliminar" matTooltip="Quitar pago" (click)="eliminarPago(i)"><mat-icon>delete_outline</mat-icon></button>
+      <div class="pago-principal">
+        <span class="numero-pago">{{ i + 1 }}</span>
+        <div class="pago-campos-principales">
+          <mat-form-field appearance="outline"><mat-label>Medio de pago</mat-label><mat-select [(ngModel)]="pago.medioPago" (ngModelChange)="prepararCheque(pago)" [ngModelOptions]="{standalone: true}"><mat-option *ngFor="let medio of mediosPago" [value]="medio.valor">{{ medio.etiqueta }}</mat-option></mat-select></mat-form-field>
+          <mat-form-field appearance="outline"><mat-label>Importe</mat-label><span matTextPrefix>$&nbsp;</span><input matInput type="number" min="0.01" step="0.01" [(ngModel)]="pago.monto" (ngModelChange)="marcarPagoAutomaticoEditado()" [ngModelOptions]="{standalone: true}"></mat-form-field>
+        </div>
+        <mat-form-field appearance="outline" class="pago-referencia" *ngIf="requiereReferencia(pago.medioPago)"><mat-label>Referencia</mat-label><input matInput maxlength="120" placeholder="Nº de operación, cupón o cheque" [(ngModel)]="pago.referencia" [ngModelOptions]="{standalone: true}"></mat-form-field>
+        <div class="sin-referencia" *ngIf="!requiereReferencia(pago.medioPago)">Sin referencia requerida</div>
+        <button mat-icon-button type="button" class="eliminar-pago accion-eliminar" matTooltip="Quitar pago" (click)="eliminarPago(i)"><mat-icon>delete_outline</mat-icon></button>
+      </div>
+      <section *ngIf="pago.medioPago === 'CHEQUE' && pago.datosCheque" class="cheque-datos">
+        <div class="cheque-encabezado"><strong>Identificación del cheque</strong><button mat-button type="button" (click)="crearResponsableCheque()"><mat-icon>person_add</mat-icon>Nuevo responsable</button></div>
+        <div class="cheque-grid">
+          <label><span>Banco</span><input [(ngModel)]="pago.datosCheque.banco"></label>
+          <label><span>Número</span><input [(ngModel)]="pago.datosCheque.numeroCheque"></label>
+          <label><span>Librador</span><input [(ngModel)]="pago.datosCheque.titularCheque"></label>
+          <label><span>Documento del librador</span><input [(ngModel)]="pago.datosCheque.documentoEmisor"></label>
+          <label><span>Importe del cheque</span><input type="number" min="0.01" [(ngModel)]="pago.datosCheque.importe"></label>
+          <label><span>Fecha de emisión</span><input type="date" [(ngModel)]="pago.datosCheque.fechaEmision"></label>
+          <label><span>Fecha de cobro</span><input type="date" [(ngModel)]="pago.datosCheque.fechaCobro"></label>
+          <label><span>Responsable del reclamo</span><select [(ngModel)]="pago.datosCheque.responsableReclamoId"><option [ngValue]="null">Seleccioná un responsable</option><option *ngFor="let responsable of responsablesCheque" [ngValue]="responsable.id">{{ responsable.name }} {{ responsable.lastName || '' }} · {{ responsable.cuit }}</option></select></label>
+        </div>
+        <small *ngIf="chequeInvalido(pago)">Completá banco, número, librador, documento, responsable, importe y fechas válidas.</small>
+      </section>
     </article>
 
     <section class="totales">
@@ -21,7 +40,7 @@
       <div [class.correcto]="restante === 0" [class.pendiente]="restante > 0" [class.excedido]="restante < 0"><span>{{ restante < 0 ? 'Excedente' : 'Restante' }}</span><strong>{{ (restante < 0 ? -restante : restante) | currency:'ARS':'symbol':'1.2-2' }}</strong></div>
     </section>
     <section class="alerta-credito" *ngIf="totalCuentaCorriente > 0" [class.sin-saldo]="cuentaCorrienteInvalida"><mat-icon>{{ cuentaCorrienteInvalida ? 'warning_amber' : 'verified' }}</mat-icon><div><strong>{{ cuentaCorrienteInvalida ? 'Crédito insuficiente' : 'Crédito disponible' }}</strong><span>Disponible: {{ saldoCuentaCorriente | currency:'ARS':'symbol':'1.2-2' }} · A utilizar: {{ totalCuentaCorriente | currency:'ARS':'symbol':'1.2-2' }}</span></div></section>
-    <p class="aviso" *ngIf="!puedeConfirmar"><mat-icon>info</mat-icon>La suma de los pagos debe coincidir con el total para confirmar.</p>
+    <p class="aviso" *ngIf="!puedeConfirmar"><mat-icon>info</mat-icon>{{ tienePagosCheque ? 'Cada cheque requiere librador identificado y responsable de reclamo.' : 'La suma de los pagos debe coincidir con el total para confirmar.' }}</p>
   </main>
 
   <footer><button mat-stroked-button type="button" (click)="cancelar()">Cancelar</button><button mat-raised-button color="primary" type="button" [disabled]="!puedeConfirmar" (click)="confirmar()"><mat-icon>check</mat-icon>Confirmar venta</button></footer>

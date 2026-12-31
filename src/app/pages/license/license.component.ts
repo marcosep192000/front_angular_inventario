@@ -27,7 +27,7 @@ export class LicenseComponent implements OnInit {
 
   constructor(private api: LicenseService, private router: Router, private token: TokenService, private toast: ToastrService) {}
   ngOnInit(): void { this.load(); }
-  load(): void { this.loading = true; this.api.obtenerEstado(true).pipe(finalize(() => this.loading = false)).subscribe({ next: status => { this.status = status; this.installationId = status.installationId || ''; if (!this.installationId) this.loadId(); }, error: () => { this.connectionError = true; this.loadId(); } }); }
+  load(): void { this.loading = true; this.api.obtenerEstado(true).pipe(finalize(() => this.loading = false)).subscribe({ next: status => { this.status = status; this.installationId = status.installationId || ''; if (LICENSE_USABLE.includes(status.status)) { void this.router.navigateByUrl(this.token.isTokenValid() ? this.token.getDefaultRoute() : '/login'); return; } if (!this.installationId) this.loadId(); }, error: () => { this.connectionError = true; this.loadId(); } }); }
   loadId(): void { this.api.obtenerInstallationId().subscribe({ next: id => this.installationId = id, error: () => this.connectionError = true }); }
   copy(): void { navigator.clipboard?.writeText(this.installationId).then(() => this.toast.success('Código copiado.')); }
   file(event: Event): void { const file = (event.target as HTMLInputElement).files?.[0]; if (!file) return; if (!file.name.toLowerCase().endsWith('.lic')) { this.toast.warning('Seleccioná un archivo .lic.'); return; } const reader = new FileReader(); reader.onload = () => this.license = String(reader.result || ''); reader.readAsText(file); }

@@ -1,4 +1,5 @@
-<form [formGroup]="formInvoice">
+<form class="ip-table-panel" [formGroup]="formInvoice" (submit)="$event.preventDefault()">
+  <h3><mat-icon>receipt_long</mat-icon> Datos del comprobante</h3>
 
   <div class="col-1">
 
@@ -6,7 +7,7 @@
          PROVEEDOR
     ====================================================== -->
 
-    <mat-form-field class="input">
+    <mat-form-field appearance="outline" floatLabel="always" subscriptSizing="dynamic" class="input">
 
       <mat-label>
         Proveedor
@@ -41,7 +42,7 @@
          FORMA DE PAGO
     ====================================================== -->
 
-    <mat-form-field class="input-comp">
+    <mat-form-field appearance="outline" floatLabel="always" subscriptSizing="dynamic" class="input-comp">
 
       <mat-label>
         Forma de pago
@@ -54,7 +55,7 @@
           *ngFor="let item of paymentTermsList"
           [value]="item">
 
-          {{ item }}
+          {{ nombreFormaPago(item) }}
 
         </mat-option>
 
@@ -78,7 +79,7 @@
          FECHA DE INGRESO
     ====================================================== -->
 
-    <mat-form-field
+    <mat-form-field appearance="outline" floatLabel="always" subscriptSizing="dynamic"
       class="example-full-width">
 
       <mat-label>
@@ -106,7 +107,7 @@
          NÚMERO DE FACTURA
     ====================================================== -->
 
-    <mat-form-field
+    <mat-form-field appearance="outline" floatLabel="always" subscriptSizing="dynamic"
       class="mat-form-field input-comp">
 
       <mat-label>
@@ -134,18 +135,16 @@
          TOTAL DE LA FACTURA FÍSICA
     ====================================================== -->
 
-    <mat-form-field class="input-comp">
+    <mat-form-field appearance="outline" floatLabel="always" subscriptSizing="dynamic" class="input-comp">
 
       <mat-label>
-        Total de la factura física
+        Total informado
       </mat-label>
 
       <input
         matInput
-        type="number"
-        min="0"
-        step="0.01"
-        formControlName="montoTotal">
+        type="text" inputmode="decimal" [importeArgentino]="2"
+        placeholder="0,00" formControlName="montoTotal">
 
       <span matTextPrefix>$&nbsp;</span>
 
@@ -162,10 +161,10 @@
     </mat-form-field>
 
 
-    <mat-form-field class="input-comp">
+    <mat-form-field *ngIf="mostrarMotivo" appearance="outline" floatLabel="always" subscriptSizing="dynamic" class="input-comp">
 
       <mat-label>
-        Observación del ajuste
+        Motivo del ajuste
       </mat-label>
 
       <input
@@ -173,9 +172,7 @@
         maxlength="255"
         formControlName="observacionRedondeo">
 
-      <mat-hint>
-        Opcional. Se guarda junto al ajuste de redondeo.
-      </mat-hint>
+
 
     </mat-form-field>
 
@@ -184,10 +181,10 @@
          VENCIMIENTO
     ====================================================== -->
 
-    <mat-form-field
+    <mat-form-field appearance="outline" floatLabel="always" subscriptSizing="dynamic"
       class="example-full-width"
       *ngIf="
-        selectedPaymentTerm !== 'CONTADO'
+        selectedPaymentTerm && selectedPaymentTerm !== 'CONTADO'
       ">
 
       <mat-label>

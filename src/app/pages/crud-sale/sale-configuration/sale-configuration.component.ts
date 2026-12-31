@@ -103,7 +103,7 @@ export class SaleConfigurationComponent {
   }
   get conversionFactor(): number | null {
     return this.presentation
-      ? Number(this.presentation.conversionFactor)
+      ? Number(this.presentation.baseQuantityPerPresentation)
       : unitConversionFactor(this.selectedUnit, this.data.config.unit);
   }
   get numericQuantity(): number | null {

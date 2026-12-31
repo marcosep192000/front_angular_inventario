@@ -1,7 +1,21 @@
-.detalle-factura-container {
+:host {
+  display: flex;
   width: 100%;
-  max-width: 950px;
-  background: #f6f3fb;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+
+.detalle-factura-container {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
+  background: #fff;
   border-radius: 12px;
   overflow: hidden;
 }
@@ -18,7 +32,7 @@
 
   padding: 18px 24px;
 
-  background: indigo;
+  background: linear-gradient(135deg, #39216d, #7955bb);
   color: white;
 }
 
@@ -46,6 +60,19 @@
   background: linear-gradient(180deg, #f6f3fb, #fcfbfe);
 }
 
+.contenido-scroll {
+  display: block;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  max-height: none;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
 
 /* =========================================================
    RESUMEN
@@ -54,6 +81,22 @@
 .resumen {
   margin-bottom: 25px;
 }
+.returns-section { display: grid; gap: 12px; }
+.return-card { overflow: hidden; border: 1px solid #ded5ec; border-radius: 10px; background: #fff; }
+.return-card-header { display: flex; justify-content: space-between; gap: 16px; align-items: start; padding: 14px 16px; background: #f1eef8; }
+.return-card-header > div { display: grid; gap: 3px; }
+.return-label, .return-date, .return-reason > span, .return-summary span { color: #685d78; font-size: 12px; }
+.return-card-header strong { color: #39216d; font-size: 16px; }
+.return-status { padding: 4px 9px; border-radius: 999px; background: #dff3e4; color: #176b31; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.return-status-default { background: #eeeaf4; color: #514761; }
+.return-reason { padding: 12px 16px; border-bottom: 1px solid #eee9f5; }
+.return-reason p { margin: 4px 0 0; color: #332b40; white-space: pre-wrap; overflow-wrap: anywhere; }
+.return-table-wrapper { overflow-x: auto; }
+.return-table { min-width: 640px; }
+.return-table td:nth-child(2) span { display: block; color: #685d78; font-size: 12px; }
+.return-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 12px 16px; background: #faf8fd; }
+.return-summary div { display: grid; gap: 4px; }
+.return-summary strong { color: #39216d; }
 
 .resumen-title h3 {
   margin: 0 0 15px;
@@ -263,35 +306,11 @@ table {
 }
 
 
-thead {
-  background: #f1eef8;
-}
-
-
 th {
-  padding: 12px;
 
   text-align: left;
 
-  font-size: 13px;
-
-  color: #444;
-
   white-space: nowrap;
-}
-
-
-td {
-  padding: 11px 12px;
-
-  border-top: 1px solid #eee;
-
-  font-size: 14px;
-}
-
-
-tbody tr:hover {
-  background: #fafafa;
 }
 
 
@@ -472,6 +491,7 @@ tfoot {
 ========================================================= */
 
 .acciones {
+  flex: 0 0 auto;
   display: flex;
 
   justify-content: flex-end;
@@ -481,6 +501,7 @@ tfoot {
   border-top: 1px solid #eee;
 
   background: #eee9f7;
+  margin: 0;
 }
 
 
@@ -503,6 +524,9 @@ tfoot {
 
 
 @media (max-width: 500px) {
+
+  .return-card-header { flex-direction: column; }
+  .return-summary { grid-template-columns: 1fr; }
 
   .resumen-grid {
     grid-template-columns: 1fr;

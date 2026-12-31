@@ -8,14 +8,21 @@ import {
 
 import {
   MAT_DIALOG_DATA,
+  MatDialog,
   MatDialogModule,
   MatDialogRef
 } from '@angular/material/dialog';
+import { MatIconModule } from '@angular/material/icon';
+import { TokenService } from '../../../../../services/token.service';
+import { SupplierReturnDialogComponent } from '../supplier-return-dialog.component';
+import { SupplierCreditBalance, SupplierReturn } from '../../../../../interfaces/supplier-return';
 
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 
 import { SupplierPaymentService } from '../../../../../services/supplier-payment.service';
+import { forkJoin } from 'rxjs';
 
 import { ProductItemBuy } from '../../../../../interfaces/ProductItemBuy';
 
@@ -29,7 +36,9 @@ import { ProductItemBuy } from '../../../../../interfaces/ProductItemBuy';
     CommonModule,
     MatDialogModule,
     MatButtonModule,
-    MatProgressSpinnerModule
+    MatProgressSpinnerModule,
+    MatSnackBarModule
+    ,MatIconModule
   ],
 
   templateUrl:
@@ -56,6 +65,12 @@ export class VerDetalleFacturaComponent
   // =========================================================
 
   productos: ProductItemBuy[] = [];
+  devoluciones: SupplierReturn[] = [];
+  creditos: SupplierCreditBalance[] = [];
+
+  creditosPorDevolucion(returnId: number): Partial<SupplierCreditBalance> {
+    return this.creditos.find(credito => credito.supplierReturnId === returnId) ?? {};
+  }
 
 
   // =========================================================
@@ -73,6 +88,9 @@ export class VerDetalleFacturaComponent
 
     private supplierPaymentService:
       SupplierPaymentService,
+    private dialog: MatDialog,
+    private token: TokenService,
+    private snackBar: MatSnackBar,
 
     @Optional()
     @Inject(MAT_DIALOG_DATA)
@@ -83,6 +101,8 @@ export class VerDetalleFacturaComponent
       MatDialogRef<VerDetalleFacturaComponent> | null
 
   ) {}
+  get puedeDevolver(): boolean { const roles=this.token.getAuthorities(); return roles.includes('ADMIN')||roles.includes('ROLE_ADMIN')||this.token.hasPermission('PROVEEDORES_DEVOLUCIONES_REGISTRAR'); }
+  registrarDevolucion():void { const id=Number(this.data?.updateSupplier??this.data?.id??this.data?.factura?.id??this.data?.factura?.facturaId); const providerId=Number(this.data?.providerId); if(!id||!providerId)return; forkJoin({lines:this.supplierPaymentService.getReturnableDetails(id),facturas:this.supplierPaymentService.getAllFacturasProveedor(providerId)}).subscribe({next:({lines,facturas})=>{if(!(lines||[]).some(line=>Number(line.availableQuantity)>0)){this.snackBar.open('No hay productos disponibles para devolver. Toda la mercadería de esta factura ya fue devuelta.','Cerrar',{duration:6000});return;}const facturaActual=(facturas||[]).find(item=>item.id===id);if(!facturaActual||facturaActual.deudaNetaPendiente==null){this.snackBar.open('No se pudo determinar la deuda neta actual de la factura.','Cerrar',{duration:5000});return;}this.dialog.open(SupplierReturnDialogComponent,{width:'760px',maxWidth:'95vw',maxHeight:'92vh',disableClose:true,data:{invoiceId:id,returnableDetails:lines,deudaNetaPendiente:Number(facturaActual.deudaNetaPendiente)}}).afterClosed().subscribe(r=>{if(r?.saved)this.ngOnInit();});},error:()=>this.snackBar.open('No se pudieron consultar las líneas devolvibles o la deuda neta actual.','Cerrar',{duration:5000})}); }
 
 
   // =========================================================
@@ -162,6 +182,7 @@ export class VerDetalleFacturaComponent
     this.getFacturaDetalle(
       Number(facturaId)
     );
+    const providerId=Number(this.data?.providerId); if(providerId){this.supplierPaymentService.getSupplierReturns(providerId).subscribe({next:x=>this.devoluciones=(x||[]).filter(r=>r.invoiceProviderId===Number(facturaId))});this.supplierPaymentService.getSupplierCredits(providerId).subscribe({next:x=>this.creditos=(x||[]).filter(c=>c.invoiceProviderId===Number(facturaId))});}
 
   }
 
@@ -251,6 +272,15 @@ export class VerDetalleFacturaComponent
   // =========================================================
 
   get totalProductos(): number {
+
+    const totalPersistido =
+      this.factura?.montoTotalDecimal ??
+      this.factura?.montoTotal ??
+      this.factura?.total;
+
+    if (totalPersistido != null && Number.isFinite(Number(totalPersistido))) {
+      return Number(totalPersistido);
+    }
 
     return this.productos.reduce(
 

@@ -162,6 +162,9 @@ this.dialogRef.close();
 //dialig form para mostrar las facturas pendiantes y realizar el pago en cuenta corriente 
 realizarPagoEnCtaCte(idCliente: number) {
   const dialogRef = this.dialog.open(PagosCtaCteComponent,{
+    width: '980px',
+    maxWidth: 'calc(100vw - 24px)',
+    maxHeight: 'calc(100dvh - 24px)',
     disableClose: true,
     autoFocus: true,
     hasBackdrop: true,

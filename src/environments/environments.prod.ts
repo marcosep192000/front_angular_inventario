@@ -3,5 +3,9 @@ export const environments = {
   // Así funciona desde cualquier PC cliente sin recompilar por cambios de IP.
   baseURL: '/api/v1/',
   baseURL1: '/',
+  gymPrepaymentCommercialEnabled: false,
+  gymCreditConsumptionCommercialEnabled: false,
+  retailReturnCommercialEnabled: false,
+  ownSupplierCheckDevelopmentEnabled: true,
   production: true,
 };

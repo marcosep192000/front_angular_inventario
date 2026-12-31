@@ -143,7 +143,7 @@
           >
         </div>
         <div class="table-wrap" *ngIf="items">
-          <table>
+          <table class="ip-table">
             <thead>
               <tr>
                 <th>Descripción proveedor</th>
@@ -276,7 +276,7 @@
               </tr>
             </tbody>
           </table>
-          <mat-paginator
+          <mat-paginator class="ip-table-paginator"
             [length]="items.totalElementos"
             [pageIndex]="items.pagina"
             [pageSize]="items.tamanio"
@@ -289,7 +289,7 @@
       ><section class="tab">
         <div class="state" *ngIf="loadingComparison">Cargando comparación…</div>
         <div class="table-wrap" *ngIf="comparison">
-          <table>
+          <table class="ip-table">
             <thead>
               <tr>
                 <th>Producto</th>
@@ -345,7 +345,7 @@
               </tr>
             </tbody>
           </table>
-          <mat-paginator
+          <mat-paginator class="ip-table-paginator"
             [length]="comparison.totalElementos"
             [pageIndex]="comparison.pagina"
             [pageSize]="comparison.tamanio"
@@ -363,7 +363,7 @@
           Cargando comparación de mercado…
         </div>
         <div class="table-wrap" *ngIf="market">
-          <table>
+          <table class="ip-table">
             <thead>
               <tr>
                 <th>Producto</th>
@@ -414,7 +414,7 @@
               </tr>
             </tbody>
           </table>
-          <mat-paginator
+          <mat-paginator class="ip-table-paginator"
             [length]="market.totalElementos"
             [pageIndex]="market.pagina"
             [pageSize]="market.tamanio"

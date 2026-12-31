@@ -7,7 +7,7 @@ describe('Nueva Venta: busqueda comercial', () => {
   const coca = { id: 1, name: 'Coca Cola Litro', barCode: '0101' };
   beforeEach(() => {
     c = Object.create(NewSaleComponent.prototype);
-    c.code = ''; c.productosEncontrados = []; c.indiceSeleccionado = -1;
+    c.code = ''; c.productosEncontrados = []; c.compositePromotions = []; c.promocionesEncontradas = []; c.indiceSeleccionado = -1;
     c.busquedaProducto$ = new Subject<string>();
     c.productService = jasmine.createSpyObj('products', ['searchForSale']);
     c.productService.searchForSale.and.returnValue(of([coca]));

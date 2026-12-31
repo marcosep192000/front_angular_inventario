@@ -1,5 +1,5 @@
 .dialog { width: min(680px, 94vw); }
-.dialog__header { display: flex; justify-content: space-between; align-items: flex-start; padding: 18px 22px; color: #fff; background: linear-gradient(135deg, #4d2877, #7846b5); }
+.dialog__header { display: flex; justify-content: space-between; align-items: flex-start; padding: 18px 22px; color: #fff; background: linear-gradient(135deg, #39216d, #7955bb); }
 .dialog__header h2 { margin: 0; font-size: 1.3rem; }
 .dialog__header p { margin: 4px 0 0; opacity: .85; }
 .dialog__header button { color: #fff; }

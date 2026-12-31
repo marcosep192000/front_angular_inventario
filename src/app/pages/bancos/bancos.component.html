@@ -1,0 +1,321 @@
+<section class="bancos">
+  <header><div><h1>Bancos y cheques</h1><p>Cuentas bancarias, cheques y movimientos bancarios. Los débitos de cheques propios se consultan aquí; no afectan Caja.</p></div></header>
+  <mat-tab-group animationDuration="0ms" (selectedIndexChange)="$event === 1 && cargarCheques(); $event === 2 && cargarTerceros()">
+    <mat-tab label="Cuentas bancarias"><div class="tab-content"><div class="encabezado-tab"><div class="filtros"><select [(ngModel)]="filtroBanco"><option value="">Todos los bancos</option><option *ngFor="let b of bancos" [value]="b.id">{{b.nombre}}</option></select><label><input type="checkbox" [(ngModel)]="soloActivas"> Solo activas</label></div><button mat-raised-button color="primary" (click)="editar()">Nueva cuenta</button></div>
+
+    <ip-table-panel #cuentasPanel [rows]="filtradas" label="Cuentas bancarias" [contextKey]="filtroBanco + ':' + soloActivas">
+      <table mat-table class="ip-table" [dataSource]="cuentasPanel.pageRows" aria-label="Cuentas bancarias">
+        <ng-container matColumnDef="banco">
+          <th mat-header-cell *matHeaderCellDef>Banco</th>
+          <td mat-cell *matCellDef="let c">
+              {{ c.banco }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="cuenta">
+          <th mat-header-cell *matHeaderCellDef>Cuenta</th>
+          <td mat-cell *matCellDef="let c">
+              {{ c.numeroCuenta }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="titular">
+          <th mat-header-cell *matHeaderCellDef>Titular</th>
+          <td mat-cell *matCellDef="let c">
+              {{ c.titular }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="saldo">
+          <th mat-header-cell *matHeaderCellDef class="ip-table-amount">Saldo</th>
+          <td mat-cell *matCellDef="let c" class="ip-table-amount">
+              <strong class="ip-table-price">{{ c.saldoActual | currency:c.moneda || 'ARS':'symbol':'1.2-2':'es-AR' }}</strong>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="estado">
+          <th mat-header-cell *matHeaderCellDef>Estado</th>
+          <td mat-cell *matCellDef="let c">
+              <span class="ip-table-status" [ngClass]="(c.activo) ? 'ip-table-status--ok' : (!c.activo) ? 'ip-table-status--error' : 'ip-table-status--warning'">
+                <mat-icon>{{ (c.activo) ? 'check_circle' : (!c.activo) ? 'cancel' : 'schedule' }}</mat-icon>
+                {{ c.activo ? 'Activa' : 'Inactiva' }}
+              </span>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="acciones">
+          <th mat-header-cell *matHeaderCellDef class="ip-table-actions-header">Acciones</th>
+          <td mat-cell *matCellDef="let c">
+              <div class="ip-table-actions">
+                <button mat-icon-button type="button" class="ip-table-configure" (click)="ver(c)" matTooltip="Ver detalle de cuenta" aria-label="Ver detalle de cuenta"><mat-icon>visibility</mat-icon></button>
+                <button mat-icon-button type="button" class="ip-table-edit" (click)="editar(c)" matTooltip="Editar cuenta" aria-label="Editar cuenta"><mat-icon>edit</mat-icon></button>
+              </div>
+          </td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="['banco','cuenta','titular','saldo','estado','acciones']"></tr>
+        <tr mat-row *matRowDef="let row; columns: ['banco','cuenta','titular','saldo','estado','acciones']"></tr>
+        <tr *matNoDataRow><td class="ip-table-empty" colspan="6"><mat-icon>search_off</mat-icon> No hay cuentas que coincidan con los filtros.</td></tr>
+      </table>
+    </ip-table-panel>
+
+      <section *ngIf="mostrarForm" class="panel cuenta-form"><h2>{{form.id?'Editar':'Nueva'}} cuenta</h2><div class="form-grid"><label>Banco <span class="select-con-accion"><select [(ngModel)]="form.bancoId"><option [ngValue]="null">Seleccioná un banco</option><option *ngFor="let b of bancos" [ngValue]="b.id">{{b.nombre}}</option></select><button mat-stroked-button type="button" (click)="nuevoBanco()">+ Nuevo banco</button></span></label><label>Titular<input [(ngModel)]="form.titular"></label><label>Tipo<select [(ngModel)]="form.tipo"><option value="CAJA_AHORRO">Caja de ahorro</option><option value="CUENTA_CORRIENTE">Cuenta corriente</option><option value="OTRA">Otra</option></select></label><label>Número de cuenta<input [(ngModel)]="form.numeroCuenta"></label><label>CBU<input [(ngModel)]="form.cbu"></label><label>Alias<input [(ngModel)]="form.alias"></label><label>Moneda<input [(ngModel)]="form.moneda" maxlength="3"></label><label>Saldo inicial<input [(ngModel)]="form.saldoInicial" type="number" min="0"></label><label>Fecha del saldo inicial<input [(ngModel)]="form.fechaSaldoInicial" type="date"></label></div><div class="acciones-form"><button mat-raised-button color="primary" (click)="guardar()">Guardar</button><button mat-button (click)="cancelarEdicion()">Cancelar</button></div></section>
+      <section *ngIf="seleccionada" class="panel"><h2>{{seleccionada.banco}} · {{seleccionada.numeroCuenta}}</h2><p>Saldo actual: <strong>{{ seleccionada.saldoActual | currency:(seleccionada.moneda || 'ARS'):'symbol':'1.2-2':'es-AR' }}</strong></p><div class="mov"><input [(ngModel)]="mov.fecha" type="date"><select [(ngModel)]="mov.tipo"><option>INGRESO</option><option>EGRESO</option><option>AJUSTE_POSITIVO</option><option>AJUSTE_NEGATIVO</option></select><input [(ngModel)]="mov.importe" type="number" min="0.01" placeholder="Importe"><input [(ngModel)]="mov.concepto" placeholder="Concepto"><input [(ngModel)]="mov.observacion" placeholder="Observación"><button mat-raised-button color="primary" (click)="registrar()">Registrar movimiento</button></div>
+    <ip-table-panel #movPanel [rows]="movimientos" label="Movimientos bancarios" [contextKey]="seleccionada.id">
+      <table mat-table class="ip-table" [dataSource]="movPanel.pageRows" aria-label="Movimientos bancarios">
+        <ng-container matColumnDef="fecha">
+          <th mat-header-cell *matHeaderCellDef class="ip-table-date">Fecha</th>
+          <td mat-cell *matCellDef="let m" class="ip-table-date">
+              {{ m.fecha }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="tipo">
+          <th mat-header-cell *matHeaderCellDef>Tipo</th>
+          <td mat-cell *matCellDef="let m">
+              {{ m.tipo }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="concepto">
+          <th mat-header-cell *matHeaderCellDef>Concepto</th>
+          <td mat-cell *matCellDef="let m">
+              {{ m.concepto }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="importe">
+          <th mat-header-cell *matHeaderCellDef class="ip-table-amount">Importe</th>
+          <td mat-cell *matCellDef="let m" class="ip-table-amount">
+              <strong class="ip-table-price">{{ m.importe | currency:seleccionada.moneda || 'ARS':'symbol':'1.2-2':'es-AR' }}</strong>
+          </td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="['fecha','tipo','concepto','importe']"></tr>
+        <tr mat-row *matRowDef="let row; columns: ['fecha','tipo','concepto','importe']"></tr>
+        <tr *matNoDataRow><td class="ip-table-empty" colspan="4"><mat-icon>search_off</mat-icon> No hay movimientos para esta cuenta.</td></tr>
+      </table>
+    </ip-table-panel>
+    </section></div></mat-tab>
+    <mat-tab label="Cheques propios"><div class="tab-content"><div class="filtros"><label>Estado <select [(ngModel)]="estadoCheque"><option value="">Todos</option><option>PENDIENTE</option><option>COBRADO</option><option>RECHAZADO</option><option>ANULADO</option></select></label><button mat-button *ngIf="errorCheques" (click)="cargarCheques()">Reintentar</button></div><p class="vacio" *ngIf="cargandoCheques">Cargando cheques…</p>
+    <ip-table-panel #propios [rows]="chequesFiltrados" label="Cheques propios" [contextKey]="estadoCheque" *ngIf="!cargandoCheques && !errorCheques">
+      <table mat-table class="ip-table" [dataSource]="propios.pageRows" aria-label="Cheques propios">
+        <ng-container matColumnDef="numero">
+          <th mat-header-cell *matHeaderCellDef>Número</th>
+          <td mat-cell *matCellDef="let c">
+              {{ c.numeroCheque }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="banco">
+          <th mat-header-cell *matHeaderCellDef>Banco</th>
+          <td mat-cell *matCellDef="let c">
+              {{ c.banco }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="titular">
+          <th mat-header-cell *matHeaderCellDef>Titular</th>
+          <td mat-cell *matCellDef="let c">
+              {{ c.titularCheque }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="importe">
+          <th mat-header-cell *matHeaderCellDef class="ip-table-amount">Importe</th>
+          <td mat-cell *matCellDef="let c" class="ip-table-amount">
+              <strong class="ip-table-price">{{ c.monto | currency:'ARS':'symbol':'1.2-2':'es-AR' }}</strong>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="fechaEmision">
+          <th mat-header-cell *matHeaderCellDef class="ip-table-date">Emisión</th>
+          <td mat-cell *matCellDef="let c" class="ip-table-date">
+              {{ c.fechaEmision | date:'dd/MM/yyyy' }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="fechaCobro">
+          <th mat-header-cell *matHeaderCellDef class="ip-table-date">Cobro</th>
+          <td mat-cell *matCellDef="let c" class="ip-table-date">
+              {{ c.fechaCobro | date:'dd/MM/yyyy' }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="estado">
+          <th mat-header-cell *matHeaderCellDef>Estado</th>
+          <td mat-cell *matCellDef="let c">
+              <span class="ip-table-status" [ngClass]="(c.estado === 'COBRADO') ? 'ip-table-status--ok' : (c.estado === 'RECHAZADO' || c.estado === 'ANULADO') ? 'ip-table-status--error' : 'ip-table-status--warning'">
+                <mat-icon>{{ (c.estado === 'COBRADO') ? 'check_circle' : (c.estado === 'RECHAZADO' || c.estado === 'ANULADO') ? 'cancel' : 'schedule' }}</mat-icon>
+                {{ c.estado }}
+              </span>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="proveedor">
+          <th mat-header-cell *matHeaderCellDef>Proveedor</th>
+          <td mat-cell *matCellDef="let c">
+              {{ c.proveedorNombre || 'Sin proveedor informado' }}
+          </td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="['numero','banco','titular','importe','fechaEmision','fechaCobro','estado','proveedor']"></tr>
+        <tr mat-row *matRowDef="let row; columns: ['numero','banco','titular','importe','fechaEmision','fechaCobro','estado','proveedor']"></tr>
+        <tr *matNoDataRow><td class="ip-table-empty" colspan="8"><mat-icon>search_off</mat-icon> No hay cheques para el estado seleccionado.</td></tr>
+      </table>
+    </ip-table-panel>
+    <p class="vacio error" *ngIf="errorCheques">No se pudieron cargar los cheques. Intentá nuevamente.</p></div></mat-tab>
+    <mat-tab label="Cheques de terceros"><div class="tab-content terceros-tab">
+      <div class="encabezado-tab terceros-encabezado"><div><h2>Cartera de cheques de terceros</h2><p class="nota">Los cheques disponibles no afectan Caja ni bancos hasta su operación posterior.</p></div><button mat-raised-button color="primary" type="button" (click)="abrirRecepcionTercero()"><mat-icon>add</mat-icon> Recibir cheque</button></div>
+      <section class="terceros-resumen"><article><span>Disponibles</span><strong>{{cantidadDisponibles}}</strong></article><article><span>Entregados</span><strong>{{cantidadEntregados}}</strong></article><article><span>Depositados</span><strong>{{cantidadDepositados}}</strong></article><article><span>Cobrados</span><strong>{{cantidadCobrados}}</strong></article><article><span>Importe disponible</span><strong>{{importeDisponible|currency:'ARS':'symbol':'1.2-2'}}</strong></article></section>
+      <div class="terceros-filtros"><div class="filtros"><button mat-button type="button" [class.activo]="filtroTerceros==='TODOS'" (click)="filtroTerceros='TODOS';actualizarVistaTerceros()">Todos</button><button mat-button type="button" [class.activo]="filtroTerceros==='DISPONIBLES'" (click)="filtroTerceros='DISPONIBLES';actualizarVistaTerceros()">Disponibles</button><button mat-button type="button" [class.activo]="filtroTerceros==='ENTREGADOS'" (click)="filtroTerceros='ENTREGADOS';actualizarVistaTerceros()">Entregados</button><button mat-button type="button" [class.activo]="filtroTerceros==='DEPOSITADOS'" (click)="filtroTerceros='DEPOSITADOS';actualizarVistaTerceros()">Depositados</button><button mat-button type="button" [class.activo]="filtroTerceros==='COBRADOS'" (click)="filtroTerceros='COBRADOS';actualizarVistaTerceros()">Cobrados</button><button mat-button type="button" [class.activo]="filtroTerceros==='RECHAZADOS'" (click)="filtroTerceros='RECHAZADOS';actualizarVistaTerceros()">Rechazados</button></div><label class="busqueda">Buscar<input [(ngModel)]="busquedaTerceros" (ngModelChange)="actualizarVistaTerceros()" placeholder="Número, banco o cliente"></label></div>
+      <p class="vacio" *ngIf="cargandoTerceros">Cargando cartera…</p>
+
+    <ip-table-panel #cartera [rows]="tercerosVisibles" label="Cheques de terceros" [contextKey]="filtroTerceros + ':' + busquedaTerceros" *ngIf="!cargandoTerceros">
+      <table mat-table class="ip-table" [dataSource]="cartera.pageRows" aria-label="Cheques de terceros">
+        <ng-container matColumnDef="numero">
+          <th mat-header-cell *matHeaderCellDef>Número</th>
+          <td mat-cell *matCellDef="let c">
+              {{ c.numeroCheque }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="banco">
+          <th mat-header-cell *matHeaderCellDef>Banco</th>
+          <td mat-cell *matCellDef="let c">
+              {{ c.banco }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="cliente">
+          <th mat-header-cell *matHeaderCellDef>Cliente de origen</th>
+          <td mat-cell *matCellDef="let c">
+              {{ c.clienteNombre }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="importe">
+          <th mat-header-cell *matHeaderCellDef class="ip-table-amount">Importe</th>
+          <td mat-cell *matCellDef="let c" class="ip-table-amount">
+              <strong class="ip-table-price">{{ c.monto | currency:'ARS':'symbol':'1.2-2':'es-AR' }}</strong>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="fechaEmision">
+          <th mat-header-cell *matHeaderCellDef class="ip-table-date">Emisión</th>
+          <td mat-cell *matCellDef="let c" class="ip-table-date">
+              {{ c.fechaEmision | date:'dd/MM/yyyy' }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="fechaCobro">
+          <th mat-header-cell *matHeaderCellDef class="ip-table-date">Cobro</th>
+          <td mat-cell *matCellDef="let c" class="ip-table-date">
+              {{ c.fechaCobro | date:'dd/MM/yyyy' }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="proveedor">
+          <th mat-header-cell *matHeaderCellDef>Proveedor destino</th>
+          <td mat-cell *matCellDef="let c">
+              {{ c.providerName || 'Sin entregar' }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="factura">
+          <th mat-header-cell *matHeaderCellDef>Factura destino</th>
+          <td mat-cell *matCellDef="let c">
+              {{ c.invoiceNumber || 'Sin entregar' }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="estado">
+          <th mat-header-cell *matHeaderCellDef>Estado</th>
+          <td mat-cell *matCellDef="let c">
+              <span class="ip-table-status" [ngClass]="(c.estado === 'DISPONIBLE' || c.estado === 'COBRADO') ? 'ip-table-status--ok' : (c.estado === 'RECHAZADO') ? 'ip-table-status--error' : 'ip-table-status--warning'">
+                <mat-icon>{{ (c.estado === 'DISPONIBLE' || c.estado === 'COBRADO') ? 'check_circle' : (c.estado === 'RECHAZADO') ? 'cancel' : 'schedule' }}</mat-icon>
+                {{ etiquetaEstadoTercero(c.estado) }}
+              </span>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="acciones">
+          <th mat-header-cell *matHeaderCellDef class="ip-table-actions-header">Acciones</th>
+          <td mat-cell *matCellDef="let c">
+              <div class="ip-table-actions">
+                <button mat-icon-button type="button" class="ip-table-configure" (click)="verDetalleTercero(c)" matTooltip="Ver detalle del cheque" aria-label="Ver detalle del cheque"><mat-icon>visibility</mat-icon></button>
+                <button mat-icon-button type="button" class="ip-table-configure" *ngIf="puedeDepositarTercero(c)" (click)="depositarTercero(c)" matTooltip="Depositar cheque" aria-label="Depositar cheque"><mat-icon>account_balance</mat-icon></button>
+                <button mat-icon-button type="button" class="ip-table-configure" *ngIf="puedeAcreditarTercero(c)" (click)="acreditarTercero(c)" matTooltip="Confirmar acreditación" aria-label="Confirmar acreditación"><mat-icon>check_circle</mat-icon></button>
+                <button mat-icon-button type="button" class="ip-table-delete" *ngIf="puedeRechazarTercero(c)" (click)="rechazarTercero(c)" matTooltip="{{ c.estado === 'DEPOSITADO' ? 'Rechazar depósito' : 'Rechazar cheque' }}" [attr.aria-label]="c.estado === 'DEPOSITADO' ? 'Rechazar depósito' : 'Rechazar cheque'"><mat-icon>cancel</mat-icon></button>
+              </div>
+          </td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="['numero','banco','cliente','importe','fechaEmision','fechaCobro','proveedor','factura','estado','acciones']"></tr>
+        <tr mat-row *matRowDef="let row; columns: ['numero','banco','cliente','importe','fechaEmision','fechaCobro','proveedor','factura','estado','acciones']"></tr>
+        <tr *matNoDataRow><td class="ip-table-empty" colspan="10"><mat-icon>search_off</mat-icon> No hay cheques que coincidan con los filtros.</td></tr>
+      </table>
+    </ip-table-panel>
+
+
+    </div></mat-tab>
+    <mat-tab label="Chequeras"><div class="tab-content chequeras-tab">
+      <div class="encabezado-tab"><label>Cuenta bancaria<select [(ngModel)]="cuentaChequeraId" (ngModelChange)="cargarChequeras()"><option [ngValue]="undefined">Seleccioná una cuenta</option><option *ngFor="let c of cuentas" [ngValue]="c.id">{{c.banco}} · {{c.numeroCuenta}}</option></select></label><button mat-raised-button color="primary" [disabled]="!cuentaChequeraId" (click)="toggleFormChequera()">{{mostrarChequeraForm?'Cerrar':'Nueva chequera'}}</button></div>
+      <section *ngIf="mostrarChequeraForm" class="panel cuenta-form"><h2>Nueva chequera</h2><div class="form-grid"><label>Identificación<input [(ngModel)]="chequeraForm.descripcion" maxlength="150"></label><label>Número inicial<input [(ngModel)]="chequeraForm.numeroInicial" inputmode="numeric" maxlength="50"></label><label>Número final<input [(ngModel)]="chequeraForm.numeroFinal" inputmode="numeric" maxlength="50"></label></div><div class="acciones-form"><button mat-raised-button color="primary" [disabled]="guardandoChequera" (click)="crearChequera()">{{guardandoChequera?'Guardando…':'Crear'}}</button><button mat-button (click)="toggleFormChequera()">Cancelar</button></div></section>
+
+    <ip-table-panel #talonarios [rows]="chequeras" label="Chequeras" [contextKey]="cuentaChequeraId" *ngIf="cuentaChequeraId || chequeras.length">
+      <table mat-table class="ip-table" [dataSource]="talonarios.pageRows" aria-label="Chequeras">
+        <ng-container matColumnDef="id">
+          <th mat-header-cell *matHeaderCellDef>Identificación</th>
+          <td mat-cell *matCellDef="let c">
+              {{ c.descripcion }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="rango">
+          <th mat-header-cell *matHeaderCellDef>Rango</th>
+          <td mat-cell *matCellDef="let c">
+              {{ c.numeroInicial }} – {{ c.numeroFinal }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="estado">
+          <th mat-header-cell *matHeaderCellDef>Estado</th>
+          <td mat-cell *matCellDef="let c">
+              <span class="ip-table-status" [ngClass]="(c.activa) ? 'ip-table-status--ok' : (!c.activa) ? 'ip-table-status--error' : 'ip-table-status--warning'">
+                <mat-icon>{{ (c.activa) ? 'check_circle' : (!c.activa) ? 'cancel' : 'schedule' }}</mat-icon>
+                {{ c.activa ? 'Activa' : 'Inactiva' }}
+              </span>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="acciones">
+          <th mat-header-cell *matHeaderCellDef class="ip-table-actions-header">Acciones</th>
+          <td mat-cell *matCellDef="let c">
+              <div class="ip-table-actions">
+                <button mat-icon-button type="button" class="ip-table-configure" (click)="verChequera(c)" matTooltip="Ver detalle de chequera" aria-label="Ver detalle de chequera"><mat-icon>visibility</mat-icon></button>
+                <button mat-icon-button type="button" class="ip-table-delete" [disabled]="!c.activa" (click)="desactivarChequera(c)" matTooltip="Desactivar chequera" aria-label="Desactivar chequera"><mat-icon>block</mat-icon></button>
+              </div>
+          </td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="['id','rango','estado','acciones']"></tr>
+        <tr mat-row *matRowDef="let row; columns: ['id','rango','estado','acciones']"></tr>
+        <tr *matNoDataRow><td class="ip-table-empty" colspan="4"><mat-icon>search_off</mat-icon> No hay chequeras para esta cuenta.</td></tr>
+      </table>
+    </ip-table-panel>
+
+      <section *ngIf="chequeraSeleccionada" class="panel"><h2>{{chequeraSeleccionada.descripcion}}</h2><p *ngIf="chequeraSeleccionada.activa">Siguiente disponible: <strong>{{siguienteNumero || 'No quedan números'}}</strong></p><p class="advertencia" *ngIf="!chequeraSeleccionada.activa">Chequera inactiva: sólo se puede consultar su historial.</p><p class="advertencia" *ngIf="haySalto">Advertencia: el número indicado salta el siguiente disponible ({{siguienteNumero}}).</p><div class="mov" *ngIf="chequeraSeleccionada.activa"><input [(ngModel)]="numeroForm.numero" inputmode="numeric" maxlength="50" placeholder="Número"><input [(ngModel)]="numeroForm.motivo" maxlength="500" placeholder="Motivo obligatorio para anular"><button mat-raised-button color="primary" [disabled]="procesandoNumero" (click)="registrarNumero(false)">Registrar utilización</button><button mat-stroked-button color="warn" [disabled]="procesandoNumero" (click)="registrarNumero(true)">Anular número</button></div><p class="nota" *ngIf="chequeraSeleccionada.activa">La utilización es un registro administrativo; no registra un pago efectivo.</p>
+    <ip-table-panel #historial [rows]="historialChequera" label="Historial de chequera" [contextKey]="chequeraSeleccionada.id">
+      <table mat-table class="ip-table" [dataSource]="historial.pageRows" aria-label="Historial de chequera">
+        <ng-container matColumnDef="numero">
+          <th mat-header-cell *matHeaderCellDef>Número</th>
+          <td mat-cell *matCellDef="let n">
+              {{ n.numero }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="evento">
+          <th mat-header-cell *matHeaderCellDef>Evento</th>
+          <td mat-cell *matCellDef="let n">
+              <span class="ip-table-status" [ngClass]="(!!n.liberadoEn || n.estado === 'UTILIZADO') ? 'ip-table-status--ok' : (n.estado === 'ANULADO') ? 'ip-table-status--error' : 'ip-table-status--warning'">
+                <mat-icon>{{ (!!n.liberadoEn || n.estado === 'UTILIZADO') ? 'check_circle' : (n.estado === 'ANULADO') ? 'cancel' : 'schedule' }}</mat-icon>
+                {{ n.liberadoEn ? 'LIBERADO' : n.estado }}
+              </span>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="motivo">
+          <th mat-header-cell *matHeaderCellDef>Motivo</th>
+          <td mat-cell *matCellDef="let n">
+              {{ n.liberadoEn ? n.motivoLiberacion : (n.motivo || '—') }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="fecha">
+          <th mat-header-cell *matHeaderCellDef class="ip-table-date">Fecha</th>
+          <td mat-cell *matCellDef="let n" class="ip-table-date">
+              {{ n.fechaEvento | date:'dd/MM/yyyy HH:mm' }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="acciones">
+          <th mat-header-cell *matHeaderCellDef class="ip-table-actions-header">Acciones</th>
+          <td mat-cell *matCellDef="let n">
+              <div class="ip-table-actions">
+                <button mat-icon-button type="button" class="ip-table-configure" *ngIf="chequeraSeleccionada.activa && n.estado==='UTILIZADO' && !n.liberadoEn" (click)="liberarNumero(n)" matTooltip="Liberar número" aria-label="Liberar número"><mat-icon>lock_open</mat-icon></button>
+              </div>
+          </td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="['numero','evento','motivo','fecha','acciones']"></tr>
+        <tr mat-row *matRowDef="let row; columns: ['numero','evento','motivo','fecha','acciones']"></tr>
+        <tr *matNoDataRow><td class="ip-table-empty" colspan="5"><mat-icon>search_off</mat-icon> No hay eventos registrados.</td></tr>
+      </table>
+    </ip-table-panel>
+    </section></div></mat-tab>
+  </mat-tab-group>
+</section>

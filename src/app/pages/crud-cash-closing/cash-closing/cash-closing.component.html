@@ -78,12 +78,11 @@
         Caja abierta
 
       </div>
-
-
       <!-- CERRAR CAJA -->
       <button
         mat-raised-button
         class="btn-cerrar"
+        *ngIf="!turnosHabilitados || !turno"
         (click)="cashClose()"
       >
 
@@ -91,11 +90,22 @@
           lock
         </mat-icon>
 
-        Cerrar Caja
+        {{turnosHabilitados && turno && modalidadTurno==='INDIVIDUAL' ? 'Cerrar caja y turno' : 'Cerrar Caja'}}
 
       </button>
 
     </div>
+
+    <section class="turno-panel" *ngIf="turnosHabilitados">
+      <div class="turno-responsable" *ngIf="turno; else sinTurno">
+        <div class="turno-icono"><mat-icon>badge</mat-icon></div>
+        <div><small>TURNO ACTIVO</small><strong>{{responsableTurno}}</strong><span>{{modalidadTurno | titlecase}} · desde {{turno.fechaApertura | date:'dd/MM/yyyy HH:mm'}} · {{turno.estado}}</span></div>
+        <div class="turno-acciones"><button mat-stroked-button (click)="verVentasTurno()"><mat-icon>insights</mat-icon> Ver ventas</button><button mat-raised-button color="primary" [disabled]="cerrandoTurno" (click)="cerrarTurno()"><mat-icon>{{cerrandoTurno ? 'hourglass_empty' : 'logout'}}</mat-icon>{{cerrandoTurno ? 'Cerrando...' : (modalidadTurno==='INDIVIDUAL'?'Cerrar caja y turno':'Cerrar turno')}}</button></div>
+      </div>
+      <ng-template #sinTurno><div class="turno-sin-responsable"><mat-icon>person_add</mat-icon><span>No tenés un turno activo en esta caja.</span><button mat-stroked-button color="primary" (click)="abrirTurno()">Abrir turno</button></div></ng-template>
+      <div class="vendedores-activos" *ngIf="modalidadTurno==='COMPARTIDA' && esAdministrador && turnosActivos.length"><small>VENDEDORES CON TURNO ACTIVO</small><div class="vendedores-lista"><span *ngFor="let item of turnosActivos"><mat-icon>person</mat-icon>{{item.usuarioResponsable?.nombre || item.usuarioResponsable?.email}} · {{item.fechaApertura | date:'HH:mm'}}</span></div></div>
+      <button mat-stroked-button class="btn-historial-turnos" (click)="abrirHistorialTurnos()"><mat-icon>history</mat-icon> Historial de turnos</button>
+    </section>
 
 
     <hr>
@@ -202,19 +212,19 @@
           </span>
 
           <strong>
-            {{
-              caja.totalEgresos || 0
-                | currency:'ARS':'symbol-narrow':'1.2-2'
-            }}
+            {{ (caja.totalEgresos || 0) | currency:'ARS':'symbol-narrow':'1.2-2' }}
           </strong>
 
           <small>
-            Ver detalle
+            Movimientos de la sesión · Ver detalle
           </small>
 
         </div>
 
       </div>
+
+      <ng-template #egresosIncompletos>Información incompleta</ng-template>
+      <ng-template #egresosIncompletosTexto>Información bancaria incompleta · Ver detalle</ng-template>
 
 
       <!-- NUEVO MOVIMIENTO -->
@@ -468,7 +478,7 @@
       <table
         mat-table
         [dataSource]="dataSource"
-        class="table"
+        class="table ip-table"
       >
 
 
@@ -523,7 +533,7 @@
         <ng-container matColumnDef="apertura">
 
           <th
-            mat-header-cell
+            class="ip-table-amount" mat-header-cell
             *matHeaderCellDef
           >
             Monto apertura
@@ -532,7 +542,7 @@
           <td
             mat-cell
             *matCellDef="let element"
-            class="valor-apertura"
+            class="valor-apertura ip-table-amount"
           >
 
             {{
@@ -550,7 +560,7 @@
         <ng-container matColumnDef="ingresos">
 
           <th
-            mat-header-cell
+            class="ip-table-amount" mat-header-cell
             *matHeaderCellDef
           >
             Ingresos
@@ -559,7 +569,7 @@
           <td
             mat-cell
             *matCellDef="let element"
-            class="valor-ingreso"
+            class="valor-ingreso ip-table-amount"
           >
 
             {{
@@ -577,7 +587,7 @@
         <ng-container matColumnDef="egresos">
 
           <th
-            mat-header-cell
+            class="ip-table-amount" mat-header-cell
             *matHeaderCellDef
           >
             Egresos
@@ -586,7 +596,7 @@
           <td
             mat-cell
             *matCellDef="let element"
-            class="valor-egreso"
+            class="valor-egreso ip-table-amount"
           >
 
             {{
@@ -604,7 +614,7 @@
         <ng-container matColumnDef="cierre">
 
           <th
-            mat-header-cell
+            class="ip-table-amount" mat-header-cell
             *matHeaderCellDef
           >
             Cierre
@@ -613,7 +623,7 @@
           <td
             mat-cell
             *matCellDef="let element"
-            class="valor-cierre"
+            class="valor-cierre ip-table-amount"
           >
 
             {{
@@ -649,7 +659,7 @@
               class="estado-badge abierta"
             >
 
-              <span class="estado-punto"></span>
+              <span class="estado-punto ip-table-status"></span>
 
               Abierta
 
@@ -663,7 +673,7 @@
               class="estado-badge cerrada"
             >
 
-              <span class="estado-punto"></span>
+              <span class="estado-punto ip-table-status"></span>
 
               Cerrada
 
@@ -677,7 +687,7 @@
               class="estado-badge pendiente"
             >
 
-              <span class="estado-punto"></span>
+              <span class="estado-punto ip-table-status"></span>
 
               Pendiente
 
@@ -685,6 +695,29 @@
 
           </td>
 
+        </ng-container>
+
+        <ng-container matColumnDef="turnos">
+          <th mat-header-cell *matHeaderCellDef>Turnos</th>
+          <td mat-cell *matCellDef="let element">
+            <ng-container *ngIf="turnosDeCaja(element.id).length; else sinTurnos">
+              <button mat-stroked-button type="button" class="btn-ver-turnos" (click)="abrirTurnosCaja(element)">
+                <mat-icon>groups</mat-icon>
+                Ver turnos ({{turnosDeCaja(element.id).length}})
+              </button>
+            </ng-container>
+            <ng-template #sinTurnos><span class="sin-turnos">Sin turnos</span></ng-template>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="comprobantes">
+          <th mat-header-cell *matHeaderCellDef>Comprobantes</th>
+          <td mat-cell *matCellDef="let element">
+            <button mat-button type="button" (click)="mostrarVentasFacturadasSesion(element.id)">
+              Ver facturas
+            </button>
+            <button mat-icon-button type="button" matTooltip="PDF de caja" (click)="descargarPdfCaja(element.id)"><mat-icon>picture_as_pdf</mat-icon></button>
+          </td>
         </ng-container>
 
 
@@ -714,7 +747,7 @@
           *matNoDataRow
         >
 
-          <td colspan="7">
+          <td colspan="9">
 
             <mat-icon>
               inventory_2
@@ -752,7 +785,7 @@
 
       </div>
 
-      <mat-paginator
+      <mat-paginator class="ip-table-paginator"
         [pageSize]="3"
         [pageSizeOptions]="[3, 5, 10]"
         showFirstLastButtons

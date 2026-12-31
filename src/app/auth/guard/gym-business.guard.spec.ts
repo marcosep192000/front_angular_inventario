@@ -4,6 +4,7 @@ import { of } from 'rxjs';
 import { gymBusinessGuard } from './gym-business.guard';
 import { AdministracionService } from '../../services/administracion.service';
 import { TokenService } from '../../services/token.service';
+import { LicenseService } from '../../services/license.service';
 
 describe('gymBusinessGuard', () => {
   const run = () => TestBed.runInInjectionContext(() => gymBusinessGuard({} as any, {} as any) as any);
@@ -21,12 +22,13 @@ describe('gymBusinessGuard', () => {
     { provide: AdministracionService, useValue: {
       obtenerEmpresa: () => of({ businessType, businessSegment }),
     } },
+    { provide: LicenseService, useValue: { obtenerEstado: () => of({ status: 'VALID' }) } },
   ] }));
   beforeEach(() => { authorities = ['ADMIN']; permissions = []; businessType = 'FITNESS'; businessSegment = 'GYM'; });
   it('permits ADMIN in FITNESS/GYM', done => (run() as any).subscribe((value: unknown) => { expect(value).toBeTrue(); done(); }));
-  it('permits VENDEDOR with GYM_RECEPCION permission without requiring the ADMIN company endpoint', () => {
+  it('permits VENDEDOR with GYM_RECEPCION permission for a licensed Gym business', done => {
     authorities = ['ROLE_VENDEDOR']; permissions = ['GYM_RECEPCION'];
-    expect(run()).toBeTrue();
+    (run() as any).subscribe((value: unknown) => { expect(value).toBeTrue(); done(); });
   });
   it('denies VENDEDOR without GYM_RECEPCION permission', () => {
     authorities = ['ROLE_VENDEDOR']; permissions = [];

@@ -35,6 +35,8 @@
   </div>
 
 
+  <mat-dialog-content class="contenido-scroll">
+
   <!-- LOADING -->
 
   <div
@@ -61,19 +63,63 @@
 
     <!-- RESUMEN -->
 
+    <section class="resumen returns-section" *ngIf="devoluciones.length">
+      <div class="resumen-title">
+        <h3>Mercadería devuelta</h3>
+      </div>
+
+      <article class="return-card" *ngFor="let r of devoluciones">
+        <header class="return-card-header">
+          <div>
+            <span class="return-label">Devolución</span>
+            <strong>{{ r.internalNumber }}</strong>
+            <span class="return-date">{{ r.returnDate }}</span>
+          </div>
+          <span class="return-status" *ngIf="r.status === 'CONFIRMED'">Confirmada</span>
+          <span class="return-status return-status-default" *ngIf="r.status !== 'CONFIRMED'">{{ r.status }}</span>
+          <span class="return-status return-status-default">{{ r.creditApplicationPolicy === 'DEJAR_DISPONIBLE' ? 'Crédito disponible' : 'Aplicación automática' }}</span>
+        </header>
+
+        <div class="return-reason">
+          <span>Motivo</span>
+          <p>{{ r.reason }}</p>
+        </div>
+
+        <div class="return-table-wrapper">
+          <table class="ip-table return-table">
+            <thead>
+              <tr><th>Producto histórico</th><th>Presentación / variante</th><th>Cantidad devuelta</th><th>Importe histórico</th></tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let d of r.details">
+                <td>{{ d.productName }}</td>
+                <td><ng-container *ngIf="d.presentationId || d.variantId; else noPresentation"><span *ngIf="d.presentationId">Presentación {{ d.presentationId }}</span><span *ngIf="d.variantId">Variante {{ d.variantId }}</span></ng-container><ng-template #noPresentation>—</ng-template></td>
+                <td>{{ d.quantity }} {{ d.unit }}</td>
+                <td class="ip-table-amount">{{ d.totalAmount | currency:'ARS':'symbol-narrow' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <footer class="return-summary">
+          <div><span>Total de mercadería devuelta</span><strong>{{ r.totalAmount | currency:'ARS':'symbol-narrow' }}</strong></div>
+          <div><span>Crédito aplicado</span><strong>{{ (creditosPorDevolucion(r.id).appliedAmount || 0) | currency:'ARS':'symbol-narrow' }}</strong></div>
+          <div><span>Crédito disponible</span><strong>{{ (creditosPorDevolucion(r.id).availableAmount || 0) | currency:'ARS':'symbol-narrow' }}</strong></div>
+        </footer>
+      </article>
+    </section>
+
     <section class="resumen">
 
       <div class="resumen-title">
 
         <h3>
-          🧾 Productos de la factura
+          🧾 Detalle de la factura
         </h3>
 
         <span>
-          {{ productos.length }}
-          productos /
-          {{ cantidadProductos }}
-          unidades
+          {{ productos.length }} {{ productos.length === 1 ? 'línea' : 'líneas' }}
+          <ng-container *ngIf="cantidadProductos > 0"> · {{ cantidadProductos }} {{ cantidadProductos === 1 ? 'unidad de mercadería' : 'unidades de mercadería' }}</ng-container>
         </span>
 
       </div>
@@ -85,7 +131,7 @@
         class="tabla-wrapper"
         *ngIf="productos.length > 0">
 
-        <table>
+        <table class="ip-table">
 
           <thead>
 
@@ -96,7 +142,7 @@
               </th>
 
               <th>
-                Producto
+                Detalle
               </th>
 
               <th>
@@ -107,7 +153,7 @@
                 Cantidad
               </th>
 
-              <th>
+              <th class="ip-table-amount">
                 Precio
               </th>
 
@@ -115,7 +161,7 @@
                 IVA
               </th>
 
-              <th>
+              <th class="ip-table-amount">
                 Total
               </th>
 
@@ -132,15 +178,17 @@
               ">
 
               <td>
-                {{ producto.barCode }}
+                {{ producto.tipoLinea === 'GASTO_SERVICIO' ? '—' : producto.barCode }}
               </td>
 
 
               <td>
 
                 <strong>
-                  {{ producto.name }}
+                  {{ producto.tipoLinea === 'GASTO_SERVICIO' ? producto.description : producto.name }}
                 </strong>
+
+                <small *ngIf="producto.tipoLinea === 'GASTO_SERVICIO'">Gasto / servicio</small>
 
               </td>
 
@@ -157,12 +205,13 @@
 
               <td class="cantidad">
 
-                {{ producto.quantity }}
+                <ng-container *ngIf="producto.tipoLinea !== 'GASTO_SERVICIO'; else sinCantidad">{{ producto.quantity }}</ng-container>
+                <ng-template #sinCantidad>—</ng-template>
 
               </td>
 
 
-              <td>
+              <td class="ip-table-amount">
 
                 {{
                   producto.price
@@ -179,7 +228,7 @@
               </td>
 
 
-              <td class="precio-total">
+              <td class="ip-table-amount precio-total">
 
                 {{
                   producto.precioTotal
@@ -205,7 +254,7 @@
 
               </td>
 
-              <td class="total-value">
+              <td class="ip-table-amount total-value">
 
                 {{
                   totalProductos
@@ -234,12 +283,11 @@
         </div>
 
         <h3>
-          No hay productos
+          No hay líneas
         </h3>
 
         <p>
-          Esta factura no tiene productos
-          registrados.
+          Esta factura no tiene líneas registradas.
         </p>
 
       </div>
@@ -271,9 +319,13 @@
   </div>
 
 
+  </mat-dialog-content>
+
   <!-- FOOTER -->
 
-  <div class="acciones">
+  <mat-dialog-actions class="acciones" align="end">
+
+    <button *ngIf="puedeDevolver" mat-stroked-button color="primary" type="button" (click)="registrarDevolucion()"><mat-icon>assignment_return</mat-icon> Registrar devolución</button>
 
     <button
       mat-raised-button
@@ -285,6 +337,6 @@
 
     </button>
 
-  </div>
+  </mat-dialog-actions>
 
 </div>

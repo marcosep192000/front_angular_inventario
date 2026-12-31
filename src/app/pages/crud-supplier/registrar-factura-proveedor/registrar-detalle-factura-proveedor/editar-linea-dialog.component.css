@@ -1,0 +1,63 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  max-height: 94dvh;
+  background: #fff;
+  border-radius: 16px;
+  overflow: hidden;
+}
+header {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 20px;
+  background: linear-gradient(135deg, #39216d, #7955bb);
+  color: #fff;
+}
+header > mat-icon { margin-top: 3px; flex-shrink: 0; }
+header div { min-width: 0; flex: 1; }
+header .nombre-producto, header small { display: block; overflow-wrap: anywhere; }
+header .nombre-producto { color: inherit; font-size: 1rem; }
+header small { opacity: .85; }
+h2, h3 { margin: 0; font-weight: 700; }
+h2 { font-size: 1.3rem; }
+h3 { font-size: 15px; }
+header button { color: inherit; }
+:host mat-dialog-content { min-height: 0; padding: 16px 20px; color: #393042; }
+.campos, section { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ancho { grid-column: 1 / -1; }
+label { display: grid; min-width: 0; gap: 4px; font-weight: 600; font-size: 13px; }
+input:not([type=checkbox]), select {
+  width: 100%;
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid var(--ip-border);
+  border-radius: var(--ip-radius);
+  background: #fff;
+  color: #393042;
+  font: 400 14px Roboto, sans-serif;
+}
+input:focus, select:focus { outline: 2px solid #5c3a9b; }
+.check, .titulo { display: flex; align-items: center; gap: 8px; }
+.check input { accent-color: #5c3a9b; }
+.titulo { justify-content: space-between; flex-wrap: wrap; margin: 12px 0 6px; }
+.descuento { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(0, 2fr) auto; gap: 8px; align-items: end; margin-bottom: 8px; }
+section { grid-template-columns: repeat(3, minmax(0, 1fr)); background: #faf8fd; border: 1px solid #ebe7f2; border-radius: 12px; padding: 12px; color: #665a74; font-size: 13px; }
+strong { display: block; color: #542e93; font-size: 16px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.total strong { color: #246b43; }
+[role=alert] { color: #b52a37; }
+:host mat-dialog-actions { border-top: 1px solid #eeeaf4; padding: 10px 16px; }
+@media (max-width: 560px) {
+  header, :host mat-dialog-content { padding: 12px; }
+  .campos { grid-template-columns: minmax(0, 1fr); }
+  section { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .descuento { grid-template-columns: minmax(0, 1fr) auto; }
+  .descuento label:nth-child(2) { grid-row: 2; grid-column: 1 / -1; }
+}
+
+.atajo { margin-right: auto; color: var(--ip-muted); }
+@media (max-width: 560px) { .atajo { display: none; } }
+
+.precio-compra { position: relative; display: flex; align-items: center; }
+.precio-compra > span { position: absolute; left: 12px; color: #665a74; pointer-events: none; }
+.precio-compra input[type=text] { padding-left: 32px; font-variant-numeric: tabular-nums; }

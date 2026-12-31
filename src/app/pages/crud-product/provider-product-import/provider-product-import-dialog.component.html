@@ -74,7 +74,7 @@
       </div>
       <p>{{ preview.totalRowsDetected }} filas detectadas</p>
       <div class="table">
-        <table>
+        <table class="ip-table">
           <thead>
             <tr>
               <th *ngFor="let h of preview.headers">{{ h }}</th>
@@ -179,7 +179,7 @@
       </div>
       <div class="table">
         <div class="table-loading" *ngIf="loadingRows"><mat-icon>hourglass_top</mat-icon> Cargando filas…</div>
-        <table>
+        <table class="ip-table">
           <thead>
             <tr>
               <th>Fila</th>
@@ -248,7 +248,7 @@
           </tbody>
         </table>
       </div>
-      <mat-paginator
+      <mat-paginator class="ip-table-paginator"
         [length]="totalElements"
         [pageIndex]="pageIndex"
         [pageSize]="pageSize"

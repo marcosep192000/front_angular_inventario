@@ -72,6 +72,10 @@ export class ProductService {
     });
   }
 
+  exportProducts(): Observable<Blob> {
+    return this.http.get(`${this.base}supermarket/products/export.xlsx`, { responseType: 'blob' });
+  }
+
 
   // =========================================================
   // BUSCAR PRODUCTO POR ID
